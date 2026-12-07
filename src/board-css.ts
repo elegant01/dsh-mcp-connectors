@@ -171,7 +171,29 @@ export const BOARD_CSS = `
 .dmm-page-head { display:flex; align-items:flex-end; gap:12px; padding:4px 2px 0; }
 .dmm-page-head .grow { flex:1; min-width:0; }
 .dmm-page-title { font-size:24px; line-height:32px; font-weight:600; letter-spacing:-0.02em; }
-.dmm-page-sub { color:var(--text-secondary); font-size:14px; line-height:20px; margin-top:4px; }
+.dmm-page-sub {
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px;
+  color:var(--text-secondary); font-size:14px; line-height:20px; margin-top:4px;
+}
+.dmm-page-meta { display:inline-flex; align-items:center; gap:8px; }
+.dmm-version {
+  display:inline-flex; align-items:center;
+  padding:1px 8px; border-radius:var(--r-pill);
+  background:var(--bg-secondary-default); color:var(--text-secondary);
+  font-size:12px; line-height:16px; font-weight:500; font-variant-numeric:tabular-nums;
+  user-select:text;
+}
+.dmm-gh-link {
+  display:inline-flex; align-items:center; gap:5px;
+  padding:1px 8px; border-radius:var(--r-pill);
+  border:1px solid var(--border-button-default); background:var(--bg-primary-default);
+  color:var(--text-secondary); font-size:12px; line-height:16px; font-weight:500;
+  text-decoration:none; white-space:nowrap;
+  transition:color .12s var(--ease), border-color .12s var(--ease), background .12s var(--ease);
+}
+.dmm-gh-link:hover { color:var(--text-primary); border-color:var(--border-button-hover); background:var(--bg-primary-hover); }
+.dmm-gh-star { fill:none; stroke:currentColor; transition:fill .12s var(--ease), stroke .12s var(--ease); }
+.dmm-gh-link:hover .dmm-gh-star { fill:#eab308; stroke:#eab308; }
 
 /* ---------- KPI（紧凑横排：左标签右数字） ---------- */
 .dmm-kpi-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }

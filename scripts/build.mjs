@@ -1,7 +1,7 @@
 // 统一从 src 生成可发布的 lib：Host 端不打包（保持 node 模块），客户端打包成 CJS 并套 DSH ModuleLoader。
 // 先在同级暂存目录完成两端构建，成功后再替换，避免失败时破坏可安装产物。
 
-import { access, rename, rm } from "node:fs/promises";
+import { access, readFile, rename, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { resolve, join } from "node:path";
 import { build } from "esbuild";
@@ -9,6 +9,7 @@ import { build } from "esbuild";
 const outputDirectory = resolve("lib");
 const stagingDirectory = resolve(`.dsh-mcp-connectors-build-${randomUUID()}`);
 const backupDirectory = resolve(`.dsh-mcp-connectors-build-backup-${randomUUID()}`);
+const { version } = JSON.parse(await readFile(resolve("package.json"), "utf8"));
 let previousOutputMoved = false;
 let published = false;
 
@@ -41,7 +42,7 @@ try {
     target: "es2022",
     external: ["react", "react-dom", "react/jsx-runtime", "react-dom/client", "@deepseek-ai/dsh-client-ui-primitives"],
     minify: true,
-    define: { "process.env.NODE_ENV": "\"production\"" },
+    define: { "process.env.NODE_ENV": "\"production\"", __DMM_VERSION__: JSON.stringify(version) },
     banner: {
       js: "window.__ModuleLoader__.load({ id: \"dsh-mcp-connectors\", factory: (require) => {\nvar module = { exports: {} };\nvar exports = module.exports;",
     },

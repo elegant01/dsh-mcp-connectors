@@ -7254,6 +7254,7 @@
 
   // src/client.ts
   var React = __toESM(require_react(), 1);
+  var import_react_dom = __toESM(require_react_dom(), 1);
 
   // src/board-css.ts
   var BOARD_CSS = `
@@ -7426,7 +7427,29 @@
 .dmm-page-head { display:flex; align-items:flex-end; gap:12px; padding:4px 2px 0; }
 .dmm-page-head .grow { flex:1; min-width:0; }
 .dmm-page-title { font-size:24px; line-height:32px; font-weight:600; letter-spacing:-0.02em; }
-.dmm-page-sub { color:var(--text-secondary); font-size:14px; line-height:20px; margin-top:4px; }
+.dmm-page-sub {
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px;
+  color:var(--text-secondary); font-size:14px; line-height:20px; margin-top:4px;
+}
+.dmm-page-meta { display:inline-flex; align-items:center; gap:8px; }
+.dmm-version {
+  display:inline-flex; align-items:center;
+  padding:1px 8px; border-radius:var(--r-pill);
+  background:var(--bg-secondary-default); color:var(--text-secondary);
+  font-size:12px; line-height:16px; font-weight:500; font-variant-numeric:tabular-nums;
+  user-select:text;
+}
+.dmm-gh-link {
+  display:inline-flex; align-items:center; gap:5px;
+  padding:1px 8px; border-radius:var(--r-pill);
+  border:1px solid var(--border-button-default); background:var(--bg-primary-default);
+  color:var(--text-secondary); font-size:12px; line-height:16px; font-weight:500;
+  text-decoration:none; white-space:nowrap;
+  transition:color .12s var(--ease), border-color .12s var(--ease), background .12s var(--ease);
+}
+.dmm-gh-link:hover { color:var(--text-primary); border-color:var(--border-button-hover); background:var(--bg-primary-hover); }
+.dmm-gh-star { fill:none; stroke:currentColor; transition:fill .12s var(--ease), stroke .12s var(--ease); }
+.dmm-gh-link:hover .dmm-gh-star { fill:#eab308; stroke:#eab308; }
 
 /* ---------- KPI\uFF08\u7D27\u51D1\u6A2A\u6392\uFF1A\u5DE6\u6807\u7B7E\u53F3\u6570\u5B57\uFF09 ---------- */
 .dmm-kpi-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
@@ -7486,7 +7509,8 @@
 }
 
 /* ---------- \u6298\u53E0\u52A8\u753B\uFF08grid-rows 0fr\u21941fr \u6280\u5DE7\uFF09 ---------- */
-.dmm-collapse { display:grid; grid-template-rows:1fr; transition:grid-template-rows .24s var(--ease); }
+/* \u4E0D\u505A\u9AD8\u5EA6\u8FC7\u6E21\uFF1Agrid-template-rows \u7684 fr \u8FC7\u6E21\u5728\u90E8\u5206 Chromium \u4E0A\u4F1A\u5361\u5728\u5C55\u5F00\u9AD8\u5EA6\uFF0C\u5BFC\u81F4\u6536\u4E0D\u8D77\u6765 */
+.dmm-collapse { display:grid; grid-template-rows:1fr; }
 .dmm-collapse.closed { grid-template-rows:0fr; }
 .dmm-collapse-inner { overflow:hidden; min-height:0; }
 
@@ -7590,6 +7614,9 @@
   box-shadow:0 12px 40px rgba(10,10,10,.2);
   overflow:hidden;
 }
+/* \u76EE\u5F55\u5F39\u5C42\u56FA\u5B9A\u9AD8\u5EA6\uFF1A\u52A0\u8F7D / \u7ED3\u679C\u5207\u6362\u65F6\u7A97\u53E3\u4E0D\u4F38\u7F29\uFF0C\u5217\u8868\u5728\u5185\u90E8\u6EDA\u52A8 */
+.dmm-modal.dmm-modal-fixed { height:min(760px, calc(100vh - 96px)); }
+.dmm-modal-fixed .dmm-modal-body { flex:1; min-height:0; }
 .dmm-modal-head { display:flex; align-items:center; gap:10px; padding:16px 16px 12px; }
 .dmm-modal-title { font-size:16px; line-height:22px; font-weight:600; flex:1; }
 .dmm-modal-body { padding:0 16px 16px; overflow-y:auto; display:flex; flex-direction:column; gap:12px; }
@@ -7676,6 +7703,12 @@
   background:var(--bg-primary-default);
 }
 .dmm-catalog-main { flex:1; min-width:0; }
+/* \u52A0\u8F7D\u9AA8\u67B6\u5C4F\uFF1A\u8109\u51B2\u5360\u4F4D\uFF0C\u4E0D\u505A\u6574\u5361\u900F\u660E */
+.dmm-skel { background:var(--bg-secondary-default); border-radius:6px; animation:dmm-skel-pulse 1.3s ease-in-out infinite; }
+.dmm-skel-icon { flex:none; width:38px; height:38px; border-radius:9px; }
+.dmm-skel-line { height:12px; }
+@keyframes dmm-skel-pulse { 0%,100% { opacity:.55; } 50% { opacity:1; } }
+@media (prefers-reduced-motion: reduce) { .dmm-skel { animation:none; } }
 .dmm-catalog-icon {
   flex:none; width:38px; height:38px; border-radius:9px;
   position:relative; overflow:hidden;
@@ -7714,12 +7747,13 @@
   white-space:pre-wrap; word-break:break-all;
 }
 .dmm-readme {
-  max-height:340px; overflow:auto;
+  height:min(340px, 46vh); overflow:auto;
   padding:8px 10px;
   border:1px solid var(--border-table); border-radius:var(--r-chip);
   background:var(--bg-primary-default);
   font-size:13px; line-height:20px;
 }
+.dmm-readme-skel { display:flex; flex-direction:column; gap:10px; padding-top:2px; }
 .dmm-md-p { margin:4px 0; white-space:pre-wrap; }
 .dmm-md-h1 { font-size:16px; font-weight:600; margin:12px 0 6px; }
 .dmm-md-h2 { font-size:15px; font-weight:600; margin:10px 0 5px; }
@@ -7732,7 +7766,8 @@
   background:var(--bg-secondary-default);
 }
 .dmm-catalog-more { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; }
-.dmm-modal-head .dmm-segmented { flex-wrap:wrap; }
+.dmm-modal-head .dmm-segmented { flex-wrap:nowrap; overflow-x:auto; min-width:0; max-width:100%; scrollbar-width:thin; }
+.dmm-modal-head .dmm-segmented button { flex:none; white-space:nowrap; }
 .dmm-rank-card {
   display:flex; gap:12px; align-items:flex-start;
   padding:12px; border:1px solid var(--border-table); border-radius:var(--r-ctl);
@@ -7772,7 +7807,7 @@
 
   // src/agent-icons.ts
   var AGENT_ICONS = {
-    "dsh": '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 50 50" fill="none" width="1em" height="1em" aria-hidden="true" style="vertical-align:-0.15em">\n	<style>\n		@media (prefers-color-scheme: dark) {\n			path { fill: #fff; }\n		}\n	</style>\n	<path id="path" d="M48.8354 10.0479C48.3232 9.79199 48.1025 10.2798 47.8032 10.5278C47.7007 10.6079 47.6143 10.7119 47.5273 10.8076C46.7793 11.624 45.9048 12.1597 44.7622 12.0957C43.0923 12 41.666 12.5356 40.4058 13.8398C40.1377 12.2319 39.2476 11.272 37.8926 10.6558C37.1836 10.3359 36.4668 10.0156 35.9702 9.31982C35.6235 8.82373 35.5293 8.27197 35.356 7.72754C35.2456 7.3999 35.1353 7.06396 34.7651 7.00781C34.3633 6.94385 34.2056 7.2876 34.0479 7.57568C33.418 8.75195 33.1733 10.0479 33.1973 11.3599C33.2524 14.312 34.4736 16.6641 36.8999 18.3359C37.1758 18.5278 37.2466 18.7197 37.1597 19C36.9946 19.5757 36.7974 20.1357 36.624 20.7119C36.5137 21.0801 36.3486 21.1597 35.9624 21C34.6309 20.4321 33.481 19.5918 32.4644 18.5757C30.7393 16.8721 29.1792 14.9917 27.2334 13.52C26.7764 13.1758 26.3193 12.856 25.8467 12.5518C23.8618 10.584 26.1069 8.96777 26.627 8.77588C27.1704 8.57568 26.8159 7.8877 25.0591 7.896C23.3022 7.90381 21.6953 8.50391 19.647 9.30371C19.3477 9.42383 19.0322 9.51172 18.7095 9.58398C16.8501 9.22363 14.9199 9.14355 12.9033 9.37598C9.10596 9.80762 6.07275 11.6396 3.84326 14.7681C1.16455 18.5278 0.53418 22.7998 1.30664 27.2559C2.11768 31.9521 4.46582 35.8398 8.07373 38.8799C11.8159 42.0322 16.1255 43.5762 21.041 43.2803C24.0269 43.104 27.3516 42.6963 31.1016 39.4561C32.0469 39.936 33.0396 40.1279 34.686 40.272C35.9546 40.3921 37.1758 40.208 38.1211 40.0078C39.6021 39.688 39.4995 38.2881 38.9639 38.0322C34.623 35.9678 35.5762 36.8081 34.71 36.1279C36.9155 33.4639 40.2402 30.6958 41.54 21.728C41.6426 21.0161 41.5557 20.5679 41.54 19.9917C41.5322 19.6396 41.6108 19.5039 42.0049 19.4639C43.0923 19.3359 44.1479 19.0317 45.1167 18.4878C47.9292 16.9199 49.064 14.3438 49.3315 11.2559C49.3711 10.7837 49.3237 10.2959 48.8354 10.0479ZM24.3262 37.8398C20.1196 34.4639 18.0791 33.3521 17.2358 33.3999C16.4482 33.4482 16.5898 34.3682 16.7632 34.9678C16.9443 35.5601 17.1812 35.9683 17.5117 36.4878C17.7402 36.832 17.8979 37.3442 17.2832 37.728C15.9282 38.584 13.5728 37.4399 13.4624 37.3838C10.7207 35.7358 8.42822 33.5601 6.81348 30.584C5.25342 27.7197 4.34766 24.6479 4.19775 21.3677C4.1582 20.5757 4.38672 20.2959 5.15869 20.1519C6.17529 19.96 7.22314 19.9199 8.23926 20.0718C12.5327 20.7119 16.1885 22.6719 19.2529 25.7759C21.002 27.5439 22.3252 29.6558 23.6885 31.7202C25.1377 33.9121 26.6978 36 28.6831 37.7119C29.3843 38.312 29.9434 38.7681 30.479 39.104C28.8643 39.2881 26.1699 39.3281 24.3262 37.8398ZM26.3433 24.6001C26.3433 24.248 26.6191 23.9678 26.9658 23.9678C27.0444 23.9678 27.1152 23.9839 27.1782 24.0078C27.2651 24.04 27.3438 24.0879 27.4067 24.1602C27.5171 24.272 27.5801 24.4321 27.5801 24.6001C27.5801 24.9521 27.3042 25.2319 26.9575 25.2319C26.6108 25.2319 26.3433 24.9521 26.3433 24.6001ZM32.6064 27.8799C32.2046 28.0479 31.8027 28.1919 31.4165 28.208C30.8179 28.2397 30.1641 27.9922 29.8096 27.688C29.2583 27.2158 28.8643 26.9521 28.6987 26.1279C28.6279 25.7759 28.6675 25.2319 28.7305 24.9199C28.8721 24.248 28.7144 23.8159 28.2495 23.4238C27.8716 23.104 27.3911 23.0161 26.8633 23.0161C26.666 23.0161 26.4849 22.9277 26.3511 22.856C26.1304 22.7441 25.9492 22.4639 26.1226 22.1201C26.1777 22.0078 26.4458 21.7358 26.5088 21.688C27.2256 21.272 28.0527 21.4077 28.8169 21.7197C29.5259 22.0161 30.0615 22.5601 30.834 23.3281C31.6216 24.2559 31.7632 24.5117 32.2124 25.208C32.5669 25.752 32.8901 26.312 33.1104 26.9521C33.2446 27.3521 33.0713 27.6802 32.6064 27.8799Z" fill="#000" fill-opacity="1.000000" fill-rule="nonzero"/>\n</svg>',
+    "dsh": '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 50 50" fill="none" width="1em" height="1em" aria-hidden="true" style="vertical-align:-0.15em">\n	\n	<path id="path" d="M48.8354 10.0479C48.3232 9.79199 48.1025 10.2798 47.8032 10.5278C47.7007 10.6079 47.6143 10.7119 47.5273 10.8076C46.7793 11.624 45.9048 12.1597 44.7622 12.0957C43.0923 12 41.666 12.5356 40.4058 13.8398C40.1377 12.2319 39.2476 11.272 37.8926 10.6558C37.1836 10.3359 36.4668 10.0156 35.9702 9.31982C35.6235 8.82373 35.5293 8.27197 35.356 7.72754C35.2456 7.3999 35.1353 7.06396 34.7651 7.00781C34.3633 6.94385 34.2056 7.2876 34.0479 7.57568C33.418 8.75195 33.1733 10.0479 33.1973 11.3599C33.2524 14.312 34.4736 16.6641 36.8999 18.3359C37.1758 18.5278 37.2466 18.7197 37.1597 19C36.9946 19.5757 36.7974 20.1357 36.624 20.7119C36.5137 21.0801 36.3486 21.1597 35.9624 21C34.6309 20.4321 33.481 19.5918 32.4644 18.5757C30.7393 16.8721 29.1792 14.9917 27.2334 13.52C26.7764 13.1758 26.3193 12.856 25.8467 12.5518C23.8618 10.584 26.1069 8.96777 26.627 8.77588C27.1704 8.57568 26.8159 7.8877 25.0591 7.896C23.3022 7.90381 21.6953 8.50391 19.647 9.30371C19.3477 9.42383 19.0322 9.51172 18.7095 9.58398C16.8501 9.22363 14.9199 9.14355 12.9033 9.37598C9.10596 9.80762 6.07275 11.6396 3.84326 14.7681C1.16455 18.5278 0.53418 22.7998 1.30664 27.2559C2.11768 31.9521 4.46582 35.8398 8.07373 38.8799C11.8159 42.0322 16.1255 43.5762 21.041 43.2803C24.0269 43.104 27.3516 42.6963 31.1016 39.4561C32.0469 39.936 33.0396 40.1279 34.686 40.272C35.9546 40.3921 37.1758 40.208 38.1211 40.0078C39.6021 39.688 39.4995 38.2881 38.9639 38.0322C34.623 35.9678 35.5762 36.8081 34.71 36.1279C36.9155 33.4639 40.2402 30.6958 41.54 21.728C41.6426 21.0161 41.5557 20.5679 41.54 19.9917C41.5322 19.6396 41.6108 19.5039 42.0049 19.4639C43.0923 19.3359 44.1479 19.0317 45.1167 18.4878C47.9292 16.9199 49.064 14.3438 49.3315 11.2559C49.3711 10.7837 49.3237 10.2959 48.8354 10.0479ZM24.3262 37.8398C20.1196 34.4639 18.0791 33.3521 17.2358 33.3999C16.4482 33.4482 16.5898 34.3682 16.7632 34.9678C16.9443 35.5601 17.1812 35.9683 17.5117 36.4878C17.7402 36.832 17.8979 37.3442 17.2832 37.728C15.9282 38.584 13.5728 37.4399 13.4624 37.3838C10.7207 35.7358 8.42822 33.5601 6.81348 30.584C5.25342 27.7197 4.34766 24.6479 4.19775 21.3677C4.1582 20.5757 4.38672 20.2959 5.15869 20.1519C6.17529 19.96 7.22314 19.9199 8.23926 20.0718C12.5327 20.7119 16.1885 22.6719 19.2529 25.7759C21.002 27.5439 22.3252 29.6558 23.6885 31.7202C25.1377 33.9121 26.6978 36 28.6831 37.7119C29.3843 38.312 29.9434 38.7681 30.479 39.104C28.8643 39.2881 26.1699 39.3281 24.3262 37.8398ZM26.3433 24.6001C26.3433 24.248 26.6191 23.9678 26.9658 23.9678C27.0444 23.9678 27.1152 23.9839 27.1782 24.0078C27.2651 24.04 27.3438 24.0879 27.4067 24.1602C27.5171 24.272 27.5801 24.4321 27.5801 24.6001C27.5801 24.9521 27.3042 25.2319 26.9575 25.2319C26.6108 25.2319 26.3433 24.9521 26.3433 24.6001ZM32.6064 27.8799C32.2046 28.0479 31.8027 28.1919 31.4165 28.208C30.8179 28.2397 30.1641 27.9922 29.8096 27.688C29.2583 27.2158 28.8643 26.9521 28.6987 26.1279C28.6279 25.7759 28.6675 25.2319 28.7305 24.9199C28.8721 24.248 28.7144 23.8159 28.2495 23.4238C27.8716 23.104 27.3911 23.0161 26.8633 23.0161C26.666 23.0161 26.4849 22.9277 26.3511 22.856C26.1304 22.7441 25.9492 22.4639 26.1226 22.1201C26.1777 22.0078 26.4458 21.7358 26.5088 21.688C27.2256 21.272 28.0527 21.4077 28.8169 21.7197C29.5259 22.0161 30.0615 22.5601 30.834 23.3281C31.6216 24.2559 31.7632 24.5117 32.2124 25.208C32.5669 25.752 32.8901 26.312 33.1104 26.9521C33.2446 27.3521 33.0713 27.6802 32.6064 27.8799Z" fill="currentColor" fill-opacity="1.000000" fill-rule="nonzero"/>\n</svg>',
     "claude": '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" aria-hidden="true" style="vertical-align:-0.15em"><title>Claude Code</title><path clip-rule="evenodd" d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z" fill="#D97757" fill-rule="evenodd"></path></svg>',
     "codex": '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" aria-hidden="true" style="vertical-align:-0.15em"><title>Codex</title><path d="M19.503 0H4.496A4.496 4.496 0 000 4.496v15.007A4.496 4.496 0 004.496 24h15.007A4.496 4.496 0 0024 19.503V4.496A4.496 4.496 0 0019.503 0z" fill="#fff"></path><path d="M9.064 3.344a4.578 4.578 0 012.285-.312c1 .115 1.891.54 2.673 1.275.01.01.024.017.037.021a.09.09 0 00.043 0 4.55 4.55 0 013.046.275l.047.022.116.057a4.581 4.581 0 012.188 2.399c.209.51.313 1.041.315 1.595a4.24 4.24 0 01-.134 1.223.123.123 0 00.03.115c.594.607.988 1.33 1.183 2.17.289 1.425-.007 2.71-.887 3.854l-.136.166a4.548 4.548 0 01-2.201 1.388.123.123 0 00-.081.076c-.191.551-.383 1.023-.74 1.494-.9 1.187-2.222 1.846-3.711 1.838-1.187-.006-2.239-.44-3.157-1.302a.107.107 0 00-.105-.024c-.388.125-.78.143-1.204.138a4.441 4.441 0 01-1.945-.466 4.544 4.544 0 01-1.61-1.335c-.152-.202-.303-.392-.414-.617a5.81 5.81 0 01-.37-.961 4.582 4.582 0 01-.014-2.298.124.124 0 00.006-.056.085.085 0 00-.027-.048 4.467 4.467 0 01-1.034-1.651 3.896 3.896 0 01-.251-1.192 5.189 5.189 0 01.141-1.6c.337-1.112.982-1.985 1.933-2.618.212-.141.413-.251.601-.33.215-.089.43-.164.646-.227a.098.098 0 00.065-.066 4.51 4.51 0 01.829-1.615 4.535 4.535 0 011.837-1.388zm3.482 10.565a.637.637 0 000 1.272h3.636a.637.637 0 100-1.272h-3.636zM8.462 9.23a.637.637 0 00-1.106.631l1.272 2.224-1.266 2.136a.636.636 0 101.095.649l1.454-2.455a.636.636 0 00.005-.64L8.462 9.23z" fill="url(#lobe-icons-codex-_R_0_)"></path><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-codex-_R_0_" x1="12" x2="12" y1="3" y2="21"><stop stop-color="#B1A7FF"></stop><stop offset=".5" stop-color="#7A9DFF"></stop><stop offset="1" stop-color="#3941FF"></stop></linearGradient></defs></svg>',
     "cursor": '<svg fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" aria-hidden="true" style="vertical-align:-0.15em"><title>Cursor</title><path d="M22.106 5.68L12.5.135a.998.998 0 00-.998 0L1.893 5.68a.84.84 0 00-.419.726v11.186c0 .3.16.577.42.727l9.607 5.547a.999.999 0 00.998 0l9.608-5.547a.84.84 0 00.42-.727V6.407a.84.84 0 00-.42-.726zm-.603 1.176L12.228 22.92c-.063.108-.228.064-.228-.061V12.34a.59.59 0 00-.295-.51l-9.11-5.26c-.107-.062-.063-.228.062-.228h18.55c.264 0 .428.286.296.514z"></path></svg>',
@@ -7996,6 +8031,8 @@
   // src/client.ts
   var h = React.createElement;
   var { useCallback, useEffect, useMemo, useRef, useState } = React;
+  var PLUGIN_VERSION = true ? "1.0.2" : "";
+  var REPO_URL = "https://github.com/elegant01/dsh-mcp-connectors";
   var ZH = {
     title: "\u8FDE\u63A5\u5668",
     subtitle: "\u7EDF\u4E00\u7BA1\u7406\u672C\u673A\u5404 Agent \u7684 MCP \u670D\u52A1\u5668\u914D\u7F6E",
@@ -8004,6 +8041,9 @@
     navBackups: "\u5907\u4EFD\u4E0E\u56DE\u9000",
     navSources: "AGENT \u6765\u6E90",
     navGeneral: "\u603B\u89C8",
+    githubStar: "GitHub \xB7 Star",
+    githubStarHint: "\u5728 GitHub \u4E0A\u7ED9\u9879\u76EE\u70B9\u4E2A Star \u652F\u6301\u4E00\u4E0B",
+    versionHint: "\u5F53\u524D\u5B89\u88C5\u7684\u63D2\u4EF6\u7248\u672C",
     searchPlaceholder: "\u641C\u7D22\u670D\u52A1\u5668\u540D\u3001\u547D\u4EE4\u6216\u5730\u5740\u2026",
     refresh: "\u5237\u65B0",
     addServer: "\u6DFB\u52A0\u670D\u52A1\u5668",
@@ -8082,7 +8122,7 @@
     backToTop: "\u56DE\u5230\u9876\u90E8",
     discover: "\u53D1\u73B0\u8FDE\u63A5\u5668",
     catalogTitle: "\u53D1\u73B0\u8FDE\u63A5\u5668",
-    catalogSubtitle: "\u4ECE MCP Registry\u3001mcp.so \u6216 WorkBuddy \u5E02\u573A\u53D1\u73B0\u8FDE\u63A5\u5668\uFF0C\u9009\u4E2D Agent \u540E\u4E00\u952E\u5B89\u88C5",
+    catalogSubtitle: "\u4ECE MCP Registry\u3001mcp.so\u3001Qoder\u3001TraeWork \u6216 WorkBuddy \u5E02\u573A\u53D1\u73B0\u8FDE\u63A5\u5668\uFF0C\u9009\u4E2D Agent \u540E\u4E00\u952E\u5B89\u88C5",
     catalogOfficial: "\u5B98\u65B9\u53C2\u8003",
     catalogRegistry: "\u5728\u7EBF\u53D1\u73B0",
     catalogSearchPlaceholder: "\u641C\u7D22 MCP Registry\uFF08\u540D\u79F0 / \u63CF\u8FF0\uFF09\u2026",
@@ -8121,7 +8161,7 @@
     catalogReadme: "README",
     catalogReadmeLoading: "\u6B63\u5728\u8BFB\u53D6\u4ED3\u5E93 README\u2026",
     catalogReadmeFailed: "README \u8BFB\u53D6\u5931\u8D25",
-    catalogReadmeTruncated: "README \u8FC7\u957F\uFF0C\u4EC5\u663E\u793A\u524D 600 \u884C\uFF1B\u5B8C\u6574\u5185\u5BB9\u8BF7\u5230 GitHub \u67E5\u770B\u3002",
+    catalogReadmeTruncated: "README \u8FC7\u957F\uFF0C\u4EC5\u663E\u793A\u524D 600 \u884C\uFF1B\u5B8C\u6574\u5185\u5BB9\u8BF7\u67E5\u770B\u539F\u6587\u3002",
     catalogViewOnGitHub: "\u5728 GitHub \u67E5\u770B",
     catalogLoadMore: "\u52A0\u8F7D\u66F4\u591A",
     catalogLoaded: "\u5DF2\u52A0\u8F7D",
@@ -8140,20 +8180,43 @@
     catalogWorkbuddyHint: "\u8BFB\u53D6\u672C\u673A WorkBuddy \u5B98\u65B9\u8FDE\u63A5\u5668\u5E02\u573A\uFF1BMCP \u7C7B\u578B\u53EF\u5B89\u88C5\u5230 WorkBuddy\uFF0CCLI \u7C7B\u578B\u4EC5\u5C55\u793A\u3002",
     catalogWorkbuddyLoading: "\u6B63\u5728\u8BFB\u53D6 WorkBuddy \u8FDE\u63A5\u5668\u2026",
     catalogWorkbuddyFailed: "WorkBuddy \u8FDE\u63A5\u5668\u8BFB\u53D6\u5931\u8D25",
+    catalogQoder: "Qoder \u8FDE\u63A5\u5668\u5E02\u573A",
+    catalogQoderHint: "\u8BFB\u53D6 Qoder \u5B98\u65B9\u8FDE\u63A5\u5668\u5E02\u573A\uFF08\u516C\u5F00\u63A5\u53E3\uFF09\u3002OAuth \u8FDE\u63A5\u5668\u53EF\u4E00\u952E\u5199\u5165 Qoder\uFF1B\u7F51\u5173\u6258\u7BA1\u6216\u9700\u8981 API Key \u7684\u8FDE\u63A5\u5668\u8BF7\u5230 Qoder \u5E02\u573A\u5185\u5B89\u88C5\u3002",
+    catalogQoderLoading: "\u6B63\u5728\u8BFB\u53D6 Qoder \u8FDE\u63A5\u5668\u5E02\u573A\u2026",
+    catalogQoderFailed: "Qoder \u8FDE\u63A5\u5668\u5E02\u573A\u8BFB\u53D6\u5931\u8D25",
+    catalogQoderStale: "\u5F53\u524D\u65E0\u6CD5\u8BBF\u95EE Qoder \u5E02\u573A\uFF0C\u663E\u793A\u7684\u662F\u4E0A\u6B21\u6210\u529F\u6293\u53D6\u7684\u7F13\u5B58\u3002",
+    catalogQoderDetailLoading: "\u6B63\u5728\u8BFB\u53D6\u8FDE\u63A5\u5668\u8BE6\u60C5\u2026",
+    catalogQoderDetailFailed: "Qoder \u8FDE\u63A5\u5668\u8BE6\u60C5\u8BFB\u53D6\u5931\u8D25",
+    catalogTrae: "TraeWork MCP \u5E02\u573A",
+    catalogTraeHint: "\u8BFB\u53D6 TraeWork \u5185\u7F6E\u7684 MCP \u5E02\u573A\uFF08\u516C\u5F00\u63A5\u53E3\uFF0C\u6536\u5F55\u6570\u767E\u4E2A\u53EF\u5B89\u88C5\u7684 stdio \u670D\u52A1\u5668\uFF09\uFF0C\u53EF\u4E00\u952E\u5B89\u88C5\u5230\u4EFB\u610F Agent\u3002",
+    catalogTraeLoading: "\u6B63\u5728\u8BFB\u53D6 TraeWork MCP \u5E02\u573A\u2026",
+    catalogTraeFailed: "TraeWork MCP \u5E02\u573A\u8BFB\u53D6\u5931\u8D25",
+    catalogTraeStale: "\u5F53\u524D\u65E0\u6CD5\u8BBF\u95EE TraeWork \u5E02\u573A\uFF0C\u663E\u793A\u7684\u662F\u4E0A\u6B21\u6210\u529F\u6293\u53D6\u7684\u7F13\u5B58\u3002",
+    catalogOfflineHidden: "\u5F53\u524D\u8BBF\u95EE\u4E0D\u4E86\u5916\u7F51\uFF0C\u5DF2\u9690\u85CF\u300C\u5728\u7EBF\u53D1\u73B0\u300D\u548C\u300Cmcp.so \u70ED\u95E8\u300D\u4E24\u4E2A\u6765\u6E90\u3002",
+    catalogBrowseOnly: "\u4EC5\u6D4F\u89C8",
     catalogInstallable: "\u53EF\u5B89\u88C5",
     catalogCliOnly: "CLI\uFF08\u4EC5 WorkBuddy\uFF09",
     catalogFilter: "\u7B5B\u9009",
     catalogRetry: "\u91CD\u8BD5",
     catalogExamples: "\u4F7F\u7528\u793A\u4F8B",
     catalogGetCredential: "\u83B7\u53D6\u51ED\u636E / \u67E5\u770B\u6587\u6863",
-    catalogFixedTarget: "\u5B89\u88C5\u76EE\u6807\u56FA\u5B9A\u4E3A WorkBuddy",
+    catalogFixedTarget: "\u5B89\u88C5\u76EE\u6807\u56FA\u5B9A\u4E3A",
     catalogWbNotInstalled: "\u672A\u68C0\u6D4B\u5230 WorkBuddy \u8FDE\u63A5\u5668\u5E02\u573A\u3002",
     catalogConnectorsUnit: "\u4E2A\u8FDE\u63A5\u5668",
     catalogOfflineTitle: "\u79BB\u7EBF\u53EF\u7528\u7684\u5185\u7F6E\u53C2\u8003\u5B9E\u73B0",
     catalogOfflineHint: "\u5728\u7EBF\u6765\u6E90\u90FD\u4E0D\u53EF\u7528\uFF0C\u4E14\u672C\u673A\u6CA1\u6709 WorkBuddy \u8FDE\u63A5\u5668\uFF1B\u4E0B\u9762\u8FD9 7 \u4E2A\u5B98\u65B9\u53C2\u8003\u5B9E\u73B0\u4E0D\u9700\u8981\u8054\u7F51\u5373\u53EF\u5B89\u88C5\u3002",
     catalogRankDetailLoading: "\u6B63\u5728\u8BFB\u53D6 mcp.so \u8BE6\u60C5\u2026",
     catalogRankDetailFailed: "mcp.so \u8BE6\u60C5\u8BFB\u53D6\u5931\u8D25",
-    catalogRankNoConfig: "\u8BE5\u6761\u76EE\u5728 mcp.so \u8BE6\u60C5\u9875\u6CA1\u6709\u53EF\u7528\u7684\u5B89\u88C5\u914D\u7F6E\uFF0C\u53EA\u80FD\u8DF3\u8F6C\u67E5\u770B\u3002"
+    catalogRankNoConfig: "\u8BE5\u6761\u76EE\u5728 mcp.so \u8BE6\u60C5\u9875\u6CA1\u6709\u53EF\u7528\u7684\u5B89\u88C5\u914D\u7F6E\uFF0C\u53EA\u80FD\u8DF3\u8F6C\u67E5\u770B\u3002",
+    pickerTitle: "DSH \u8FDE\u63A5\u5668",
+    pickerHint: "\u5F00\u5173\u4F1A\u76F4\u63A5\u5199\u5165 DSH \u7684 MCP \u914D\u7F6E\u6587\u4EF6",
+    pickerEmpty: "DSH \u8FD8\u6CA1\u6709\u914D\u7F6E\u8FDE\u63A5\u5668\uFF0C\u53BB\u300C\u8BBE\u7F6E \u203A \u8FDE\u63A5\u5668\u300D\u6DFB\u52A0\u3002",
+    pickerLoading: "\u6B63\u5728\u8BFB\u53D6\u8FDE\u63A5\u5668\u2026",
+    pickerFailed: "\u8BFB\u53D6\u5931\u8D25",
+    pickerOpenSettings: "\u524D\u5F80\u8BBE\u7F6E\u9875",
+    pickerSearch: "\u641C\u7D22\u8FDE\u63A5\u5668\u2026",
+    pickerNoMatch: "\u6CA1\u6709\u5339\u914D\u7684\u8FDE\u63A5\u5668",
+    pickerDiscover: "\u53D1\u73B0\u65B0\u8FDE\u63A5\u5668"
   };
   var API_PREFIX = "/api/dsh-mcp-connectors";
   var MUTATION_HEADERS = { "content-type": "application/json", "x-dsh-mcp-connectors": "1" };
@@ -8216,6 +8279,30 @@
     bolt: "M9 1.5L3.5 9H8l-1 5.5L12.5 7H8z",
     plug: "M5.5 2v3M10.5 2v3M3.5 5h9v2.5a4.5 4.5 0 0 1-9 0zM8 12v2.5"
   };
+  function GitHubMark(size = 13) {
+    return h(
+      "svg",
+      { viewBox: "0 0 16 16", width: size, height: size, fill: "currentColor", "aria-hidden": true },
+      h("path", { d: "M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z" })
+    );
+  }
+  function StarIcon(size = 13) {
+    return h(
+      "svg",
+      {
+        viewBox: "0 0 16 16",
+        width: size,
+        height: size,
+        className: "dmm-gh-star",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 1.4,
+        strokeLinejoin: "round",
+        "aria-hidden": true
+      },
+      h("path", { d: "M8 1.8l1.9 3.86 4.26.62-3.08 3 .73 4.24L8 11.51l-3.81 2 .73-4.24-3.08-3 4.26-.62z" })
+    );
+  }
   function detectHostTheme() {
     try {
       const probes = [document.documentElement, document.body].filter(Boolean);
@@ -8260,7 +8347,7 @@
     return theme;
   }
   function ModalShell(props) {
-    const { onClose, wide, children } = props;
+    const { onClose, wide, fixedHeight, children } = props;
     useEffect(() => {
       const handler = (e) => {
         if (e.key !== "Escape") return;
@@ -8276,7 +8363,10 @@
       onMouseDown: (e) => {
         if (e.target === e.currentTarget) onClose();
       }
-    }, h("div", { className: "dmm-modal", style: wide ? { width: 680 } : void 0 }, children));
+    }, h("div", {
+      className: fixedHeight ? "dmm-modal dmm-modal-fixed" : "dmm-modal",
+      style: wide ? { width: 680 } : void 0
+    }, children));
   }
   function McpManagerApp(props) {
     const { t: t2 } = props;
@@ -8289,13 +8379,7 @@
     const [toasts, setToasts] = useState([]);
     const [busy, setBusy] = useState(null);
     const [draggingKey, setDraggingKey] = useState(null);
-    const [collapsed, setCollapsed] = useState(() => {
-      try {
-        return JSON.parse(localStorage.getItem("dmm-collapsed") || "{}");
-      } catch {
-        return {};
-      }
-    });
+    const [collapsed, setCollapsed] = useState({});
     const theme = useHostTheme();
     const toastSeq = useRef(0);
     const rootRef = useRef(null);
@@ -8364,16 +8448,6 @@
       setToasts((list) => [...list, { id, text, err }]);
       setTimeout(() => setToasts((list) => list.filter((item) => item.id !== id)), 2600);
     }, []);
-    const setCollapsedPersist = useCallback((updater) => {
-      setCollapsed((cur) => {
-        const next = updater(cur);
-        try {
-          localStorage.setItem("dmm-collapsed", JSON.stringify(next));
-        } catch {
-        }
-        return next;
-      });
-    }, []);
     const refresh = useCallback(async () => {
       try {
         const data = await callApi("/state");
@@ -8407,6 +8481,7 @@
       () => sources.filter((s) => s.servers.length > 0 || Boolean(s.error)),
       [sources]
     );
+    const sortGroups = (list) => [...list].sort((a, b) => (a.key === "dsh" ? 0 : 1) - (b.key === "dsh" ? 0 : 1));
     const groups = useMemo(() => {
       const map = /* @__PURE__ */ new Map();
       for (const source of visibleSources) {
@@ -8418,7 +8493,7 @@
         }
         group.sources.push(source);
       }
-      return [...map.values()];
+      return sortGroups([...map.values()]);
     }, [sources]);
     const allServers = useMemo(() => {
       const q = query.trim().toLowerCase();
@@ -8466,7 +8541,7 @@
         };
         group.servers.sort((a, b) => indexOf(a) - indexOf(b));
       }
-      return [...map.values()];
+      return sortGroups([...map.values()]);
     }, [allServers, snapshot2]);
     const kpiCard = (label, value, key) => h(
       "div",
@@ -8547,7 +8622,7 @@
       const primary = groupSources[0];
       const hasError = groupSources.some((s) => s.error);
       const readonly = groupSources.every((s) => !s.writable);
-      const toggle = () => setCollapsedPersist((cur) => ({ ...cur, [key]: !isCollapsed }));
+      const toggle = () => setCollapsed((cur) => ({ ...cur, [key]: !isCollapsed }));
       return h(
         "section",
         { className: "dmm-card", key },
@@ -8682,13 +8757,29 @@
             "div",
             { className: "grow" },
             h("div", { className: "dmm-page-title" }, t2("title")),
-            h("div", { className: "dmm-page-sub" }, t2("subtitle"))
+            h(
+              "div",
+              { className: "dmm-page-sub" },
+              h("span", null, t2("subtitle")),
+              h(
+                "span",
+                { className: "dmm-page-meta" },
+                PLUGIN_VERSION ? h("span", { className: "dmm-version", title: t2("versionHint") }, `v${PLUGIN_VERSION}`) : null,
+                h("a", {
+                  className: "dmm-gh-link",
+                  href: REPO_URL,
+                  target: "_blank",
+                  rel: "noreferrer noopener",
+                  title: t2("githubStarHint")
+                }, GitHubMark(), StarIcon(), t2("githubStar"))
+              )
+            )
           ),
           h("button", {
             className: "dmm-btn dmm-btn-secondary dmm-btn-sm",
             onClick: () => {
               const allCollapsedNow = grouped.every((g) => collapsed[g.key] !== false);
-              setCollapsedPersist((cur) => {
+              setCollapsed((cur) => {
                 const next = { ...cur };
                 for (const g of grouped) next[g.key] = !allCollapsedNow ? true : false;
                 return next;
@@ -9055,6 +9146,15 @@
     const [wbLoading, setWbLoading] = useState(false);
     const [wbError, setWbError] = useState(null);
     const [wbQuery, setWbQuery] = useState("");
+    const [qoder, setQoder] = useState(null);
+    const [qLoading, setQLoading] = useState(false);
+    const [qError, setQError] = useState(null);
+    const [qQuery, setQQuery] = useState("");
+    const [qDetailLoading, setQDetailLoading] = useState(null);
+    const [trae, setTrae] = useState(null);
+    const [trLoading, setTrLoading] = useState(false);
+    const [trError, setTrError] = useState(null);
+    const [trQuery, setTrQuery] = useState("");
     const [rankDetailLoading, setRankDetailLoading] = useState(null);
     const runSearch = useCallback(async (keyword, cursor) => {
       if (cursor) setLoadingMore(true);
@@ -9076,9 +9176,23 @@
         setSearched(true);
       }
     }, [t2]);
+    const [reach, setReach] = useState(null);
+    const registryAvailable = reach?.registry === true;
+    const mcpsoAvailable = reach?.mcpso === true;
     useEffect(() => {
-      if (tab === "registry" && !searched && !loading) void runSearch("");
-    }, [tab, searched, loading, runSearch]);
+      let alive = true;
+      callApi("/catalog/reachability").then((status) => {
+        if (alive) setReach(status);
+      }).catch(() => {
+        if (alive) setReach({ registry: true, mcpso: true, checkedAt: "" });
+      });
+      return () => {
+        alive = false;
+      };
+    }, []);
+    useEffect(() => {
+      if (tab === "registry" && registryAvailable && !searched && !loading) void runSearch("");
+    }, [tab, registryAvailable, searched, loading, runSearch]);
     useEffect(() => {
       let alive = true;
       callApi("/catalog/workbuddy/status").then((status) => {
@@ -9090,6 +9204,11 @@
         alive = false;
       };
     }, []);
+    useEffect(() => {
+      if (!reach) return;
+      if (tab === "registry" && !reach.registry) setTab(wbStatus?.available ? "workbuddy" : "trae");
+      else if (tab === "mcpso" && !reach.mcpso) setTab(wbStatus?.available ? "workbuddy" : "trae");
+    }, [reach, tab, wbStatus]);
     const loadRankings = useCallback(async () => {
       setRankLoading(true);
       setRankError(null);
@@ -9113,11 +9232,64 @@
       }
     }, [t2]);
     useEffect(() => {
-      if (tab === "mcpso" && !rankings && !rankLoading && !rankError) void loadRankings();
-    }, [tab, rankings, rankLoading, rankError, loadRankings]);
+      if (tab === "mcpso" && mcpsoAvailable && !rankings && !rankLoading && !rankError) void loadRankings();
+    }, [tab, mcpsoAvailable, rankings, rankLoading, rankError, loadRankings]);
     useEffect(() => {
       if (tab === "workbuddy" && wbStatus?.available && !workbuddy && !wbLoading && !wbError) void loadWorkbuddy();
     }, [tab, wbStatus, workbuddy, wbLoading, wbError, loadWorkbuddy]);
+    const loadQoder = useCallback(async () => {
+      setQLoading(true);
+      setQError(null);
+      try {
+        setQoder(await callApi("/catalog/qoder"));
+      } catch (caught) {
+        setQError(`${t2("catalogQoderFailed")}: ${caught instanceof Error ? caught.message : String(caught)}`);
+      } finally {
+        setQLoading(false);
+      }
+    }, [t2]);
+    useEffect(() => {
+      if (tab === "qoder" && !qoder && !qLoading && !qError) void loadQoder();
+    }, [tab, qoder, qLoading, qError, loadQoder]);
+    const loadTrae = useCallback(async () => {
+      setTrLoading(true);
+      setTrError(null);
+      try {
+        setTrae(await callApi("/catalog/trae"));
+      } catch (caught) {
+        setTrError(`${t2("catalogTraeFailed")}: ${caught instanceof Error ? caught.message : String(caught)}`);
+      } finally {
+        setTrLoading(false);
+      }
+    }, [t2]);
+    useEffect(() => {
+      if (tab === "trae" && !trae && !trLoading && !trError) void loadTrae();
+    }, [tab, trae, trLoading, trError, loadTrae]);
+    const openQoderDetail = useCallback(async (item, mode) => {
+      const remoteId = item.remoteId ?? item.id;
+      setQDetailLoading(remoteId);
+      try {
+        const detail = await callApi(`/catalog/qoder/detail?id=${encodeURIComponent(remoteId)}`);
+        const target = sources.some((source) => source.key === "qodercn") ? "qodercn" : sources.some((source) => source.key === "qoder") ? "qoder" : void 0;
+        const entry = {
+          ...item,
+          ...detail,
+          id: item.id,
+          remoteId,
+          title: detail.title || item.title,
+          titleEn: detail.titleEn || item.titleEn,
+          descriptionZh: detail.descriptionZh ?? item.descriptionZh,
+          iconUrl: item.iconUrl ?? detail.iconUrl,
+          installTarget: detail.installable === false ? void 0 : target
+        };
+        if (mode === "install" && entry.installable !== false) setInstallEntry(entry);
+        else setDetailEntry(entry);
+      } catch (caught) {
+        toast(`${t2("catalogQoderDetailFailed")}: ${caught instanceof Error ? caught.message : String(caught)}`, true);
+      } finally {
+        setQDetailLoading(null);
+      }
+    }, [sources, t2, toast]);
     const openRankingDetail = useCallback(async (item, mode) => {
       setRankDetailLoading(item.id);
       try {
@@ -9213,7 +9385,23 @@
         }
       });
     }
-    const card = (entry) => {
+    const skeletonList = (ariaLabel, count = 6) => h(
+      "div",
+      { className: "dmm-catalog-list", role: "status", "aria-label": ariaLabel },
+      Array.from({ length: count }, (_, index) => h(
+        "div",
+        { className: "dmm-catalog-card", key: `skel${index}`, "aria-hidden": true },
+        h("span", { className: "dmm-skel dmm-skel-icon" }),
+        h(
+          "div",
+          { className: "dmm-catalog-main" },
+          h("div", { className: "dmm-skel dmm-skel-line", style: { width: "38%" } }),
+          h("div", { className: "dmm-skel dmm-skel-line", style: { width: "86%", marginTop: 10 } }),
+          h("div", { className: "dmm-skel dmm-skel-line", style: { width: "58%", marginTop: 6 } })
+        )
+      ))
+    );
+    const card = (entry, handlers) => {
       const installed = installationsOf(entry);
       const displayTitle = isZh ? entry.title : entry.titleEn ?? entry.title;
       const iconSrc = entry.iconUrl ? /^(https?:|data:)/i.test(entry.iconUrl) ? entry.iconUrl : resolveApiUrl(entry.iconUrl) : null;
@@ -9241,8 +9429,8 @@
             { className: "dmm-catalog-title" },
             displayTitle,
             h("span", { className: "dmm-tag gray" }, entry.transport),
-            entry.source === "official" ? h("span", { className: "dmm-tag blue" }, t2("catalogOfficial")) : entry.source === "registry" ? h("span", { className: "dmm-tag cyan" }, t2("catalogRegistry")) : entry.source === "mcpso" ? h("span", { className: "dmm-tag accent" }, t2("catalogMcpso")) : h("span", { className: "dmm-tag purple" }, t2("catalogWorkbuddy")),
-            entry.installable === false ? h("span", { className: "dmm-tag yellow" }, t2("catalogCliOnly")) : null,
+            entry.source === "official" ? h("span", { className: "dmm-tag blue" }, t2("catalogOfficial")) : entry.source === "registry" ? h("span", { className: "dmm-tag cyan" }, t2("catalogRegistry")) : entry.source === "mcpso" ? h("span", { className: "dmm-tag accent" }, t2("catalogMcpso")) : entry.source === "qoder" ? h("span", { className: "dmm-tag purple" }, t2("catalogQoder")) : entry.source === "trae" ? h("span", { className: "dmm-tag cyan" }, t2("catalogTrae")) : h("span", { className: "dmm-tag purple" }, t2("catalogWorkbuddy")),
+            entry.installable === false ? h("span", { className: "dmm-tag yellow" }, entry.source === "workbuddy" ? t2("catalogCliOnly") : t2("catalogBrowseOnly")) : null,
             installed.length ? h("span", { className: "dmm-tag green" }, `${t2("catalogInstalled")} ${installed.length}`) : null
           ),
           h("div", { className: "dmm-catalog-desc" }, isZh ? entry.descriptionZh ?? entry.description : entry.description),
@@ -9285,8 +9473,16 @@
         h(
           "div",
           { className: "dmm-catalog-actions" },
-          h("button", { className: "dmm-btn dmm-btn-secondary dmm-btn-sm", onClick: () => setDetailEntry(entry) }, t2("catalogDetails")),
-          entry.installable === false ? null : h("button", { className: "dmm-btn dmm-btn-primary dmm-btn-sm", onClick: () => setInstallEntry(entry) }, t2("catalogInstall"))
+          h("button", {
+            className: "dmm-btn dmm-btn-secondary dmm-btn-sm",
+            disabled: handlers?.busy === true,
+            onClick: handlers?.onDetail ?? (() => setDetailEntry(entry))
+          }, t2("catalogDetails")),
+          entry.installable === false ? null : h("button", {
+            className: "dmm-btn dmm-btn-primary dmm-btn-sm",
+            disabled: handlers?.busy === true,
+            onClick: handlers?.onInstall ?? (() => setInstallEntry(entry))
+          }, handlers?.busy === true ? t2("catalogQoderDetailLoading") : t2("catalogInstall"))
         )
       );
     };
@@ -9339,12 +9535,16 @@
     const rankList = (rankings?.items ?? []).filter((item) => !rankFilter || `${item.title} ${item.author ?? ""} ${item.description ?? ""}`.toLowerCase().includes(rankFilter));
     const wbFilter = wbQuery.trim().toLowerCase();
     const wbList = (workbuddy?.items ?? []).filter((item) => !wbFilter || `${item.title} ${item.titleEn ?? ""} ${item.description} ${item.descriptionZh ?? ""} ${(item.examples ?? []).join(" ")}`.toLowerCase().includes(wbFilter));
+    const qFilter = qQuery.trim().toLowerCase();
+    const qList = (qoder?.items ?? []).filter((item) => !qFilter || `${item.title} ${item.titleEn ?? ""} ${item.description} ${item.descriptionZh ?? ""} ${(item.tags ?? []).join(" ")}`.toLowerCase().includes(qFilter));
+    const trFilter = trQuery.trim().toLowerCase();
+    const trList = (trae?.items ?? []).filter((item) => !trFilter || `${item.title} ${item.titleEn ?? ""} ${item.description} ${item.packageId ?? ""} ${(item.tags ?? []).join(" ")}`.toLowerCase().includes(trFilter));
     const tabButton = (key, label) => h("button", { key, "aria-selected": tab === key, onClick: () => setTab(key) }, label);
-    const sourceLabel = tab === "registry" ? "MCP Registry" : tab === "mcpso" ? "mcp.so" : "WorkBuddy";
-    const showOfflineFallback = !wbStatus?.available && (tab === "registry" && Boolean(error) && registryList.length === 0 || tab === "mcpso" && Boolean(rankError) && !rankings?.items?.length);
+    const sourceLabel = tab === "registry" ? "MCP Registry" : tab === "mcpso" ? "mcp.so" : tab === "qoder" ? "Qoder" : tab === "trae" ? "TraeWork" : "WorkBuddy";
+    const showOfflineFallback = !wbStatus?.available && (tab === "registry" && Boolean(error) && registryList.length === 0 || tab === "mcpso" && Boolean(rankError) && !rankings?.items?.length || tab === "qoder" && Boolean(qError) && !qoder?.items?.length || tab === "trae" && Boolean(trError) && !trae?.items?.length);
     return h(
       ModalShell,
-      { onClose: close, wide: true },
+      { onClose: close, wide: true, fixedHeight: true },
       h(
         "div",
         { className: "dmm-modal-head" },
@@ -9352,9 +9552,11 @@
         h(
           "div",
           { className: "dmm-segmented" },
-          tabButton("registry", t2("catalogRegistry")),
-          tabButton("mcpso", t2("catalogMcpso")),
-          wbStatus?.available ? tabButton("workbuddy", t2("catalogWorkbuddy")) : null
+          registryAvailable ? tabButton("registry", t2("catalogRegistry")) : null,
+          mcpsoAvailable ? tabButton("mcpso", t2("catalogMcpso")) : null,
+          wbStatus?.available ? tabButton("workbuddy", t2("catalogWorkbuddy")) : null,
+          tabButton("qoder", t2("catalogQoder")),
+          tabButton("trae", t2("catalogTrae"))
         ),
         h("button", { className: "dmm-close", onClick: close }, icon(ICONS.close))
       ),
@@ -9362,7 +9564,9 @@
         "div",
         { className: "dmm-modal-body" },
         h("div", { className: "dmm-catalog-subtitle" }, t2("catalogSubtitle")),
-        tab === "registry" ? [
+        !reach ? h("div", { key: "probe" }, skeletonList(t2("catalogLoading"))) : null,
+        reach && (!reach.registry || !reach.mcpso) ? h("div", { className: "dmm-field-hint", style: { marginBottom: 6 } }, t2("catalogOfflineHidden")) : null,
+        tab === "registry" && registryAvailable ? [
           h(
             "div",
             { className: "dmm-catalog-search", key: "search" },
@@ -9379,10 +9583,10 @@
           ),
           h("div", { className: "dmm-field-hint", key: "hint" }, t2("catalogRegistryHint")),
           !searched && !loading ? h("div", { className: "dmm-empty", key: "emptyq" }, t2("catalogEmptyQuery")) : null,
-          loading ? h("div", { className: "dmm-empty", key: "loading" }, t2("catalogLoading")) : null,
+          loading && registryList.length === 0 ? h("div", { key: "loading" }, skeletonList(t2("catalogLoading"))) : null,
           error ? h("div", { className: "dmm-warn", key: "error" }, error) : null,
           !loading && !error && searched && registryList.length === 0 ? h("div", { className: "dmm-empty", key: "nores" }, t2("catalogNoResults")) : null,
-          h("div", { className: "dmm-catalog-list", key: "list" }, registryList.map(card)),
+          h("div", { className: "dmm-catalog-list", key: "list" }, registryList.map((entry) => card(entry))),
           registryList.length ? h(
             "div",
             { className: "dmm-catalog-more", key: "more" },
@@ -9394,7 +9598,7 @@
             }, loadingMore ? t2("catalogLoading") : t2("catalogLoadMore")) : null
           ) : null
         ] : null,
-        tab === "mcpso" ? [
+        tab === "mcpso" && mcpsoAvailable ? [
           h("div", { className: "dmm-field-hint", key: "hint" }, t2("catalogMcpsoHint")),
           h(
             "div",
@@ -9406,7 +9610,7 @@
               onChange: (e) => setRankQuery(e.target.value)
             })
           ),
-          rankLoading ? h("div", { className: "dmm-empty", key: "loading" }, t2("catalogMcpsoLoading")) : null,
+          rankLoading && !rankings ? h("div", { key: "loading" }, skeletonList(t2("catalogMcpsoLoading"))) : null,
           rankError && !rankings ? h(
             "div",
             { key: "error" },
@@ -9426,6 +9630,74 @@
           h("div", { className: "dmm-catalog-list", key: "list" }, rankList.map(rankCard)),
           rankings && !rankList.length ? h("div", { className: "dmm-empty", key: "nores" }, t2("catalogNoResults")) : null
         ] : null,
+        tab === "qoder" ? [
+          h("div", { className: "dmm-field-hint", key: "hint" }, t2("catalogQoderHint")),
+          qoder && !qoder.stale ? h(
+            "div",
+            { className: "dmm-field-hint", key: "summary" },
+            `${qoder.items.length} ${t2("catalogConnectorsUnit")} \xB7 ${new Date(qoder.fetchedAt).toLocaleString()}`
+          ) : null,
+          qoder?.stale ? h(
+            "div",
+            { className: "dmm-warn", key: "stale" },
+            `${t2("catalogQoderStale")}${qoder.error ? `\uFF08${qoder.error}\uFF09` : ""} \xB7 ${new Date(qoder.fetchedAt).toLocaleString()}`
+          ) : null,
+          h(
+            "div",
+            { className: "dmm-catalog-search", key: "filter", style: { marginTop: 8 } },
+            h("input", {
+              className: "dmm-input",
+              value: qQuery,
+              placeholder: `${t2("catalogFilter")}\u2026`,
+              onChange: (e) => setQQuery(e.target.value)
+            })
+          ),
+          qLoading && !qoder ? h("div", { key: "loading" }, skeletonList(t2("catalogQoderLoading"))) : null,
+          qError && !qoder ? h(
+            "div",
+            { key: "error" },
+            h("div", { className: "dmm-warn" }, qError),
+            h("button", { className: "dmm-btn dmm-btn-secondary dmm-btn-sm", style: { marginTop: 6 }, onClick: () => void loadQoder() }, t2("catalogRetry"))
+          ) : null,
+          h("div", { className: "dmm-catalog-list", key: "list" }, qList.map((entry) => card(entry, {
+            busy: qDetailLoading === (entry.remoteId ?? entry.id),
+            onDetail: () => void openQoderDetail(entry, "detail"),
+            onInstall: () => void openQoderDetail(entry, "install")
+          }))),
+          qoder && !qList.length ? h("div", { className: "dmm-empty", key: "nores" }, t2("catalogNoResults")) : null
+        ] : null,
+        tab === "trae" ? [
+          h("div", { className: "dmm-field-hint", key: "hint" }, t2("catalogTraeHint")),
+          trae && !trae.stale ? h(
+            "div",
+            { className: "dmm-field-hint", key: "summary" },
+            `${trae.items.length} ${t2("catalogConnectorsUnit")} \xB7 ${new Date(trae.fetchedAt).toLocaleString()}`
+          ) : null,
+          trae?.stale ? h(
+            "div",
+            { className: "dmm-warn", key: "stale" },
+            `${t2("catalogTraeStale")}${trae.error ? `\uFF08${trae.error}\uFF09` : ""} \xB7 ${new Date(trae.fetchedAt).toLocaleString()}`
+          ) : null,
+          h(
+            "div",
+            { className: "dmm-catalog-search", key: "filter", style: { marginTop: 8 } },
+            h("input", {
+              className: "dmm-input",
+              value: trQuery,
+              placeholder: `${t2("catalogFilter")}\u2026`,
+              onChange: (e) => setTrQuery(e.target.value)
+            })
+          ),
+          trLoading && !trae ? h("div", { key: "loading" }, skeletonList(t2("catalogTraeLoading"))) : null,
+          trError && !trae ? h(
+            "div",
+            { key: "error" },
+            h("div", { className: "dmm-warn" }, trError),
+            h("button", { className: "dmm-btn dmm-btn-secondary dmm-btn-sm", style: { marginTop: 6 }, onClick: () => void loadTrae() }, t2("catalogRetry"))
+          ) : null,
+          h("div", { className: "dmm-catalog-list", key: "list" }, trList.map((entry) => card(entry))),
+          trae && !trList.length ? h("div", { className: "dmm-empty", key: "nores" }, t2("catalogNoResults")) : null
+        ] : null,
         tab === "workbuddy" ? [
           h("div", { className: "dmm-field-hint", key: "hint" }, t2("catalogWorkbuddyHint")),
           workbuddy ? h(
@@ -9443,14 +9715,14 @@
               onChange: (e) => setWbQuery(e.target.value)
             })
           ),
-          wbLoading ? h("div", { className: "dmm-empty", key: "loading" }, t2("catalogWorkbuddyLoading")) : null,
+          wbLoading && !workbuddy ? h("div", { key: "loading" }, skeletonList(t2("catalogWorkbuddyLoading"))) : null,
           wbError && !workbuddy ? h(
             "div",
             { key: "error" },
             h("div", { className: "dmm-warn" }, wbError),
             h("button", { className: "dmm-btn dmm-btn-secondary dmm-btn-sm", style: { marginTop: 6 }, onClick: () => void loadWorkbuddy() }, t2("catalogRetry"))
           ) : null,
-          h("div", { className: "dmm-catalog-list", key: "list" }, wbList.map(card)),
+          h("div", { className: "dmm-catalog-list", key: "list" }, wbList.map((entry) => card(entry))),
           workbuddy && !wbList.length ? h("div", { className: "dmm-empty", key: "nores" }, t2("catalogNoResults")) : null,
           !wbStatus?.available ? h("div", { className: "dmm-empty", key: "noWB" }, t2("catalogWbNotInstalled")) : null
         ] : null,
@@ -9459,7 +9731,7 @@
           { className: "dmm-detail-section", key: "offline" },
           h("div", { className: "dmm-detail-section-title" }, t2("catalogOfflineTitle")),
           h("div", { className: "dmm-field-hint", style: { marginBottom: 6 } }, t2("catalogOfflineHint")),
-          h("div", { className: "dmm-catalog-list" }, OFFICIAL_CATALOG.map(card))
+          h("div", { className: "dmm-catalog-list" }, OFFICIAL_CATALOG.map((entry) => card(entry)))
         ) : null
       ),
       h(
@@ -9544,17 +9816,19 @@
   }
   function CatalogDetailView(props) {
     const { entry, t: t2, isZh, installed, onBack, onInstall, close } = props;
+    const readmeRequest = entry.source === "trae" && entry.remoteId ? `/catalog/trae/readme?id=${encodeURIComponent(entry.remoteId)}` : entry.repository ? `/catalog/readme?repo=${encodeURIComponent(entry.repository)}` : null;
     const [readme, setReadme] = useState(null);
     const [readmeError, setReadmeError] = useState(null);
-    const [readmeLoading, setReadmeLoading] = useState(Boolean(entry.repository));
+    const [readmeLoading, setReadmeLoading] = useState(Boolean(readmeRequest));
+    const [readmeNonce, setReadmeNonce] = useState(0);
     useEffect(() => {
       let alive = true;
-      if (!entry.repository) {
+      if (!readmeRequest) {
         setReadmeLoading(false);
         return;
       }
       setReadmeLoading(true);
-      callApi(`/catalog/readme?repo=${encodeURIComponent(entry.repository)}`).then((data) => {
+      callApi(readmeRequest).then((data) => {
         if (!alive) return;
         setReadme(data);
         setReadmeError(null);
@@ -9566,7 +9840,7 @@
       return () => {
         alive = false;
       };
-    }, [entry.repository]);
+    }, [readmeRequest, readmeNonce]);
     const fieldLabel = (field) => isZh ? field.label : field.labelEn ?? field.label;
     const examples = (isZh ? entry.examples ?? entry.examplesEn : entry.examplesEn ?? entry.examples) ?? [];
     const labelFor = (key) => {
@@ -9599,8 +9873,8 @@
           "div",
           { className: "dmm-catalog-title" },
           h("span", { className: "dmm-tag gray" }, entry.transport),
-          entry.source === "official" ? h("span", { className: "dmm-tag blue" }, t2("catalogOfficial")) : entry.source === "registry" ? h("span", { className: "dmm-tag cyan" }, t2("catalogRegistry")) : entry.source === "mcpso" ? h("span", { className: "dmm-tag accent" }, t2("catalogMcpso")) : h("span", { className: "dmm-tag purple" }, t2("catalogWorkbuddy")),
-          entry.installable === false ? h("span", { className: "dmm-tag yellow" }, t2("catalogCliOnly")) : null,
+          entry.source === "official" ? h("span", { className: "dmm-tag blue" }, t2("catalogOfficial")) : entry.source === "registry" ? h("span", { className: "dmm-tag cyan" }, t2("catalogRegistry")) : entry.source === "mcpso" ? h("span", { className: "dmm-tag accent" }, t2("catalogMcpso")) : entry.source === "qoder" ? h("span", { className: "dmm-tag purple" }, t2("catalogQoder")) : entry.source === "trae" ? h("span", { className: "dmm-tag cyan" }, t2("catalogTrae")) : h("span", { className: "dmm-tag purple" }, t2("catalogWorkbuddy")),
+          entry.installable === false ? h("span", { className: "dmm-tag yellow" }, entry.source === "workbuddy" ? t2("catalogCliOnly") : t2("catalogBrowseOnly")) : null,
           ...(entry.tags ?? []).map((tag) => h("span", { className: "dmm-tag gray", key: tag }, tag))
         ),
         h("div", { className: "dmm-catalog-desc" }, isZh ? entry.descriptionZh ?? entry.description : entry.description),
@@ -9615,17 +9889,41 @@
             examples.map((example, index) => h("li", { key: index }, example))
           )
         ) : null,
-        entry.source !== "workbuddy" ? h(
+        entry.source !== "workbuddy" && entry.source !== "qoder" ? h(
           "div",
           { className: "dmm-detail-section" },
           sectionTitle(t2("catalogReadme")),
-          readmeLoading ? h("div", { className: "dmm-field-hint" }, t2("catalogReadmeLoading")) : readme ? renderMarkdown(readme.text) : h(
+          readmeLoading ? h(
             "div",
-            { className: "dmm-field-hint" },
-            entry.repository ? `${t2("catalogReadmeFailed")}: ${readmeError ?? ""}` : t2("catalogNoRepo")
+            { className: "dmm-readme", role: "status", "aria-label": t2("catalogReadmeLoading") },
+            h(
+              "div",
+              { className: "dmm-readme-skel" },
+              h("div", { className: "dmm-skel", style: { width: "42%", height: 16 } }),
+              h("div", { className: "dmm-skel dmm-skel-line", style: { width: "96%" } }),
+              h("div", { className: "dmm-skel dmm-skel-line", style: { width: "88%" } }),
+              h("div", { className: "dmm-skel dmm-skel-line", style: { width: "93%" } }),
+              h("div", { className: "dmm-skel dmm-skel-line", style: { width: "61%" } }),
+              h("div", { className: "dmm-skel", style: { width: "34%", height: 16, marginTop: 6 } }),
+              h("div", { className: "dmm-skel dmm-skel-line", style: { width: "91%" } }),
+              h("div", { className: "dmm-skel dmm-skel-line", style: { width: "74%" } })
+            )
+          ) : readme ? renderMarkdown(readme.text) : h(
+            "div",
+            { className: "dmm-readme" },
+            h(
+              "div",
+              { className: "dmm-field-hint" },
+              readmeRequest ? `${t2("catalogReadmeFailed")}: ${readmeError ?? ""}` : t2("catalogNoRepo")
+            ),
+            readmeRequest && readmeError ? h("button", {
+              className: "dmm-btn dmm-btn-secondary dmm-btn-sm",
+              style: { marginTop: 8 },
+              onClick: () => setReadmeNonce((value) => value + 1)
+            }, t2("catalogRetry")) : null
           ),
           readme?.truncated ? h("div", { className: "dmm-field-hint" }, t2("catalogReadmeTruncated")) : null,
-          readme && entry.repository ? h("a", { className: "dmm-link", href: entry.repository, target: "_blank", rel: "noreferrer noopener" }, t2("catalogViewOnGitHub")) : null
+          entry.repository ? h("a", { className: "dmm-link", href: entry.repository, target: "_blank", rel: "noreferrer noopener" }, t2("catalogViewOnGitHub")) : null
         ) : null,
         entry.source !== "workbuddy" ? h(
           "div",

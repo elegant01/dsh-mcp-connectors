@@ -1,8 +1,10 @@
 // 生成 README 截图用的预览页（真实组件 + 假数据），输出到 docs/preview.html。
 // 仅开发工具，不参与 npm 发布。
 import { build } from "esbuild";
-import { writeFile, mkdir } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
+
+const { version } = JSON.parse(await readFile(resolve("package.json"), "utf8"));
 
 const result = await build({
   entryPoints: ["scripts/preview-entry.ts"],
@@ -11,7 +13,7 @@ const result = await build({
   platform: "browser",
   target: "es2022",
   write: false,
-  define: { "process.env.NODE_ENV": "\"production\"" },
+  define: { "process.env.NODE_ENV": "\"production\"", __DMM_VERSION__: JSON.stringify(version) },
   logLevel: "warning",
 });
 const js = result.outputFiles[0].text;
