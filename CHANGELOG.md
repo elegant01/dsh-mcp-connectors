@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/), versions use [SemVer](https://semver.org/).
 
+## [1.0.3] - 2026-12-07
+
+### Added
+
+- The settings page (Settings › Connectors) header now shows the installed plugin version, injected from `package.json` at build time and updated automatically with each release.
+- A new "GitHub · Star" link in the header opens the repository in a new window so you can star the project; the star icon highlights on hover.
+
 ## [1.0.2] - 2026-11-27
 
 ### Fixed
