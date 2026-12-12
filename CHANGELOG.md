@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/), versions use [SemVer](https://semver.org/).
 
+## [1.0.4] - 2026-12-13
+
+### Changed
+
+- DSH compatibility now covers `0.3.x` (`engines.dsh`: `>=0.2.0-rc.1 <0.4.0-0`). DSH 0.3 refuses to load bundles whose range excludes it, so 1.0.3 could not be installed or started there.
+- Client dependencies accept React 19 alongside React 18 (`^18.2.0 || ^19.3.1`), matching DSH 0.3's React 19 client runtime. The existing slot and host-routing APIs still work unchanged.
+
 ## [1.0.3] - 2026-12-07
 
 ### Added

@@ -1,6 +1,6 @@
 {
   "name": "dsh-mcp-connectors",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "DSH MCP Manager — 在 DeepSeek Harness 中统一管理本机各 Agent 的 MCP 服务器 · Manage MCP servers across local AI agents in DSH",
   "license": "Apache-2.0",
   "type": "module",
@@ -46,21 +46,21 @@
     "prepublishOnly": "npm test"
   },
   "peerDependencies": {
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react": "^18.2.0 || ^19.3.1",
+    "react-dom": "^18.2.0 || ^19.3.1"
   },
   "devDependencies": {
     "@types/node": "22.20.4",
-    "@types/react": "18.3.31",
-    "@types/react-dom": "18.3.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "esbuild": "0.25.0",
-    "react": "^18.3.1",
-    "react-dom": "18.3.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "typescript": "5.9.3"
   },
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.0-rc.1 <0.3.0-0"
+    "dsh": ">=0.2.0-rc.1 <0.4.0-0"
   },
   "keywords": [
     "deepseek-harness",
