@@ -24,7 +24,7 @@ import type {
 import { BUILTIN_SOURCES, customSourceDef } from "./sources.js";
 import { discoverSources, type DiscoveredSource } from "./discover.js";
 import { parseCodexServers, serializeServerToml, writeCodexServer } from "./toml.js";
-import { hasCordisMcpServers, parseCordisServers, writeCordisServer } from "./cordis.js";
+import { hasCordisMcpServers, migrateCordisServer, parseCordisServers, scanCordisEntries, writeCordisServer } from "./cordis.js";
 import { listBackups, loadState, makeBackup, managerDir, removeBackupEntry, updateState } from "./state.js";
 
 export { managerDir };
@@ -64,6 +64,47 @@ async function discoveredSources(coveredPaths: Set<string>): Promise<DiscoveredS
  * 不是 ~/.dsh/mcp.json。这里扫描 ~/.dsh/profiles/<name>/cordis.patch.yml，只列出真正声明了
  * MCP 服务器的 profile（按 profile 拆成独立来源，归组到 DSH）。
  */
+/** DSH 0.3 起才存在 @deepseek-ai/dsh-mcp-manager/server 行。 */
+function supportsManagedRows(version: string | undefined): boolean {
+  if (!version) return false;
+  const m = /^(\d+)\.(\d+)/.exec(version.trim());
+  if (!m) return false;
+  return Number(m[1]) > 0 || Number(m[2]) >= 3;
+}
+
+async function profileVersion(profileDir: string, name: string): Promise<string | undefined> {
+  try {
+    const pkg = JSON.parse(await readFile(join(profileDir, "package.json"), "utf8")) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    const version = pkg.dependencies?.[name] ?? pkg.devDependencies?.[name];
+    if (version) return version;
+  } catch { /* 没有 profile package.json */ }
+  try {
+    const pkg = JSON.parse(await readFile(join(profileDir, "node_modules", name, "package.json"), "utf8")) as { version?: string };
+    return pkg.version;
+  } catch {
+    return undefined;
+  }
+}
+
+/** 当前 DSH 进程正在跑的 profile：命令行里的 profiles/<name> 或 --profile。 */
+function activeProfileName(): string | undefined {
+  const fromEnv = process.env.DSH_PROFILE || process.env.DSH_PROFILE_NAME;
+  if (fromEnv) return fromEnv;
+  const args = process.argv;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    const pathMatch = /[\\/]\.dsh[\\/]profiles[\\/]([^\\/]+)$/.exec(arg);
+    if (pathMatch) return pathMatch[1];
+    if (arg === "--profile" || arg === "-p") return args[i + 1];
+    const assigned = /^--profile=(.+)$/.exec(arg);
+    if (assigned) return assigned[1];
+  }
+  return undefined;
+}
+
 async function cordisProfileSources(): Promise<Array<{ def: SourceDef; path: string; overridden: boolean }>> {
   const profilesDir = join(homedir(), ".dsh", "profiles");
   let entries;
@@ -73,11 +114,15 @@ async function cordisProfileSources(): Promise<Array<{ def: SourceDef; path: str
     return [];
   }
   const out: Array<{ def: SourceDef; path: string; overridden: boolean }> = [];
+  const active = activeProfileName();
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
-    const file = join(profilesDir, entry.name, "cordis.patch.yml");
+    const profileDir = join(profilesDir, entry.name);
+    const file = join(profileDir, "cordis.patch.yml");
     const text = await readSourceText(file);
     if (text === null || !hasCordisMcpServers(text)) continue;
+    const clientVersion = await profileVersion(profileDir, "@deepseek-ai/dsh-mcp-client");
+    const managerVersion = await profileVersion(profileDir, "@deepseek-ai/dsh-mcp-manager");
     out.push({
       def: {
         key: `dsh-profile-${entry.name}`,
@@ -87,6 +132,8 @@ async function cordisProfileSources(): Promise<Array<{ def: SourceDef; path: str
         writable: true,
         group: "dsh",
         groupLabel: "DSH",
+        managedRows: supportsManagedRows(managerVersion ?? clientVersion),
+        active: active === entry.name,
       },
       path: file,
       overridden: false,
@@ -279,6 +326,8 @@ async function buildSourceView(entry: { def: SourceDef; path: string | null; ove
     discovered: def.discovered === true,
     group: def.group,
     groupLabel: def.groupLabel,
+    managedRows: def.managedRows === true,
+    active: def.active,
     servers: [],
   };
   if (!path) return view;
@@ -294,6 +343,12 @@ async function buildSourceView(entry: { def: SourceDef; path: string | null; ove
     warnings.push({ code: e.code ?? "error.config.parse", error: `${def.label}: ${e.message}` });
     return view;
   }
+  const managedNames = new Set<string>();
+  if (def.format === "cordis-yaml") {
+    for (const entry of scanCordisEntries(text)) {
+      if (entry.managed) managedNames.add(entry.serverName);
+    }
+  }
   // spec 对外给出「配置文件里的原始形状」（未识别字段平铺在顶层），
   // 内部归一化的 extra 只在读写时使用，不能泄漏到 JSON 视图/编辑表单里。
   view.servers = Object.entries(servers).map(([name, spec]) => ({
@@ -303,6 +358,7 @@ async function buildSourceView(entry: { def: SourceDef; path: string | null; ove
     spec: denormalizeSpec(spec) as McpServerSpec,
     // cordis 条目有原生 disabled 字段；其它格式没有
     enabled: spec.disabled !== true,
+    managed: managedNames.has(name) ? true : undefined,
   }));
   // 追加管理器里被停用的条目（cordis 用原生 disabled，不经过 state）
   if (def.format !== "cordis-yaml") for (const [compound, spec] of Object.entries(state.disabled)) {
@@ -370,9 +426,9 @@ async function writeServers(def: SourceDef, path: string, enabled: Record<string
     for (const name of Object.keys(current)) {
       if (!(name in enabled)) text = writeCordisServer(text, name, null);
     }
-    // 写入/更新启用集合（含停用条目，保留其 disabled 状态）
+    // 写入/更新启用集合（含停用条目，保留其 disabled 状态；新条目按 DSH 版本写成受管行）
     for (const [name, spec] of Object.entries(enabled)) {
-      text = writeCordisServer(text, name, spec);
+      text = writeCordisServer(text, name, spec, { managed: def.managedRows === true });
     }
     await atomicWriteFile(path, text);
     return;
@@ -501,6 +557,11 @@ export async function upsertServer(input: ServerInput, log: Log) {
   if (!/^[^\s/\\]{1,64}$/.test(name)) {
     return { ok: false as const, code: "error.server.name", error: `服务器名无效（1-64 字符，不含空白与斜杠）: ${name}` };
   }
+  // DSH 的 serverName 同时是工具命名空间：管理器行只接受 [A-Za-z0-9_-]{1,32}。
+  const targetSource = await findSource(sourceKey);
+  if (targetSource.def.format === "cordis-yaml" && !/^[A-Za-z0-9_-]{1,32}$/.test(name)) {
+    return { ok: false as const, code: "error.server.name", error: `DSH 服务器名只能用字母、数字、_、-（1-32 字符）: ${name}` };
+  }
   let spec: McpServerSpec;
   if (typeof input.raw === "string" && input.raw.trim()) {
     try {
@@ -621,6 +682,98 @@ export async function uninstallCatalogServers(input: { name?: string; targets?: 
     }
   }
   return { results };
+}
+
+/** 把一份服务器定义改写成目标来源能接受的样子（复制/导入用）。 */
+function specForTarget(spec: McpServerSpec, def: SourceDef): Record<string, unknown> {
+  const { extra, disabled: _disabled, ...base } = spec;
+  let writeSpec: Record<string, unknown> = { ...base, ...(extra ?? {}) };
+  if (
+    process.platform === "win32" &&
+    def.format === "cordis-yaml" &&
+    typeof spec.command === "string" &&
+    /^(npx|uvx|npm)$/i.test(spec.command)
+  ) {
+    writeSpec = { ...writeSpec, command: "cmd", args: ["/c", spec.command, ...(spec.args ?? []).map(String)] };
+  }
+  return writeSpec;
+}
+
+/**
+ * 把连接器复制/同步到其他 Agent。源可以是任意来源；目标只写服务器定义，不复制停用状态。
+ * 与目录安装不同，这里保留源配置里的 headers/env 等字段（不含管理器 state 的停用副本）。
+ */
+export async function transferServers(
+  input: { from?: string; names?: string[]; to?: string[] },
+  log: Log,
+) {
+  const from = String(input.from || "");
+  if (!from) return { ok: false as const, code: "error.proto.invalidParams", error: "缺少来源" };
+  const targets = [...new Set((Array.isArray(input.to) ? input.to : []).map(String).filter(Boolean))]
+    .filter((key) => key !== from)
+    .slice(0, 32);
+  if (!targets.length) return { ok: false as const, code: "error.transfer.targets", error: "至少选择一个目标来源" };
+
+  const source = await findSource(from);
+  const text = source.path ? await readSourceText(source.path) : null;
+  const all = text === null ? {} : extractServers(source.def, text);
+  const state = await loadState();
+  for (const [compound, spec] of Object.entries(state.disabled)) {
+    const slash = compound.indexOf("/");
+    if (compound.slice(0, slash) === from) all[compound.slice(slash + 1)] ??= spec;
+  }
+  const requested = Array.isArray(input.names) && input.names.length ? input.names.map(String) : Object.keys(all);
+  const names = [...new Set(requested)].filter((name) => all[name]).slice(0, 100);
+  if (!names.length) return { ok: false as const, code: "error.transfer.empty", error: "来源里没有可复制的服务器" };
+
+  const results: Array<Record<string, unknown>> = [];
+  for (const target of targets) {
+    const hit = await findSource(target);
+    for (const name of names) {
+      try {
+        const result = await upsertServer({
+          source: target, name, raw: JSON.stringify(specForTarget(all[name], hit.def)),
+        }, log);
+        results.push({ source: target, name, ...result });
+      } catch (caught) {
+        const e = caught as CodedError;
+        results.push({ source: target, name, ok: false, code: e.code ?? "error.transfer", error: e.message });
+      }
+    }
+  }
+  return { results };
+}
+
+/** 把 profile 里的静态 mcp-client 行原地迁移成 DSH 0.3 的受管服务器行。 */
+export async function migrateDshServers(sourceKey: string, names: string[] | undefined, log: Log) {
+  const { def, path } = await findSource(sourceKey);
+  if (def.format !== "cordis-yaml") {
+    return { ok: false as const, code: "error.migrate.format", error: "只有 DSH profile 来源支持迁移" };
+  }
+  if (!def.managedRows) {
+    return { ok: false as const, code: "error.migrate.unsupported", error: "当前 DSH 版本不支持受管服务器行（需要 0.3+）" };
+  }
+  if (!path) return { ok: false as const, code: "error.source.missing", error: `来源没有可用路径: ${sourceKey}` };
+  const text = await readSourceText(path);
+  if (text === null) return { ok: false as const, code: "error.source.missing", error: `配置文件不存在: ${path}` };
+
+  const entries = scanCordisEntries(text);
+  const wanted = names && names.length ? new Set(names.map(String)) : null;
+  const candidates = entries.filter((entry) => !entry.managed && (!wanted || wanted.has(entry.serverName)));
+  if (!candidates.length) return { ok: true as const, migrated: [], skipped: names ?? [] };
+
+  await makeBackup(def.key, def.label, path, `migrate ${candidates.map((entry) => entry.serverName).join(", ")}`);
+  let next = text;
+  const migrated: string[] = [];
+  for (const entry of candidates) {
+    const result = migrateCordisServer(next, entry.serverName);
+    next = result.text;
+    if (result.changed) migrated.push(entry.serverName);
+  }
+  await atomicWriteFile(path, next);
+  await log("migrate", { source: sourceKey, names: migrated });
+  const skipped = (names ?? []).filter((name) => !migrated.includes(name));
+  return { ok: true as const, migrated, skipped };
 }
 
 export async function deleteServer(sourceKey: string, name: string, log: Log) {

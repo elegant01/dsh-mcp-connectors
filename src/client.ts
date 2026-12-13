@@ -25,11 +25,11 @@ interface McpServerSpec {
   command?: string; args?: string[]; env?: Record<string, string>;
   url?: string; headers?: Record<string, string>; extra?: Record<string, unknown>;
 }
-interface ServerView { name: string; transport: TransportKind; summary: string; spec: McpServerSpec; enabled: boolean; }
+interface ServerView { name: string; transport: TransportKind; summary: string; spec: McpServerSpec; enabled: boolean; managed?: boolean; }
 interface SourceView {
   key: string; label: string; path: string | null; exists: boolean; writable: boolean;
   format: string; error?: string; servers: ServerView[]; overridden?: boolean; discovered?: boolean;
-  group?: string; groupLabel?: string;
+  group?: string; groupLabel?: string; managedRows?: boolean; active?: boolean;
 }
 interface BackupEntry { id: string; sourceKey: string; sourceLabel: string; file: string; targetPath: string; createdAt: string; reason: string; size: number; }
 interface Snapshot {
@@ -47,6 +47,26 @@ interface ClientContext {
   slots?: SlotsService;
   locale?: LocaleService;
   get?: (name: string) => unknown;
+  inject?: (names: string[], fn: (scope: ClientContext) => void) => unknown;
+  remote?: RemoteService;
+  commandUi?: { register(contribution: Record<string, unknown>): (() => void) | unknown };
+}
+interface RemoteService {
+  mcpManager?: {
+    watch?: (signal: AbortSignal) => AsyncIterable<ManagedServerView[]>;
+    probe?: (name: string, signal: AbortSignal) => Promise<Record<string, unknown>>;
+    restart?: (name: string) => Promise<unknown>;
+  };
+}
+interface ManagedStatus {
+  state: "connected" | "connecting" | "reconnecting" | "failed" | "waiting-authorization" | "waiting-credentials" | "closed" | "disabled";
+  [key: string]: unknown;
+}
+interface ManagedServerView {
+  name: string;
+  configured?: boolean;
+  status?: ManagedStatus;
+  authorization?: { phase?: string; authorizationUrl?: string; lastError?: string };
 }
 
 // ---------- 词典 ----------
@@ -235,6 +255,47 @@ export const ZH: Dict = {
   pickerSearch: "搜索连接器…",
   pickerNoMatch: "没有匹配的连接器",
   pickerDiscover: "发现新连接器",
+  statusConnected: "已连接",
+  statusConnecting: "连接中",
+  statusReconnecting: "重连中",
+  statusFailed: "已停止",
+  statusAuth: "待授权",
+  statusCredentials: "待凭据",
+  statusClosed: "已断开",
+  statusDisabled: "已停用",
+  toolsUnit: "个工具",
+  managedTag: "受管",
+  migrateOne: "迁移",
+  migrateHint: "改成 DSH 0.3 的受管服务器行，拿回实时状态、测试与重连",
+  migrateTitle: "迁移为受管服务器？",
+  migrateDesc: "会改成 DSH 0.3 的受管服务器行；mcp-client 专有字段会被丢弃，重启后由 DSH 管理器接管，写入前自动备份。",
+  migrateConfirm: "迁移",
+  toastMigrated: "已迁移为受管服务器",
+  runtimeProbe: "测试连接",
+  runtimeRestart: "重新连接",
+  runtimeUnavailable: "当前 DSH 没有提供 MCP 运行时接口",
+  toastProbe: "连接成功",
+  toastProbeFailed: "连接失败",
+  toastRestarted: "已请求重连",
+  transferTitle: "同步到其他 Agent",
+  transferHint: "服务器定义会复制到选中的 Agent；不会复制停用状态。",
+  transferSearch: "搜索 Agent 或路径…",
+  transferEmpty: "没有可写入的目标",
+  transferConfirm: "同步",
+  toastTransferred: "已同步",
+  healthTitle: "MCP 连接器异常",
+  healthRestart: "重连",
+  healthOpen: "打开连接器设置",
+  commandLabel: "MCP 连接器",
+  commandDesc: "搜索并开关 DSH 连接器",
+  commandSearchPlaceholder: "搜索连接器…",
+  commandSearchEmpty: "DSH 还没有连接器",
+  commandSearchNoResults: "没有匹配的连接器",
+  toastCommandFailed: "操作失败",
+  nativeAction: "跨 Agent 连接器",
+  pluginTabLabel: "MCP 连接器",
+  runtimeSection: "运行时连接器",
+  runtimeSectionHint: "由 DSH 管理器或其他插件注册，未出现在上述配置文件中；只能查看状态和重连。",
 };
 const EN: Dict = {
   title: "Connectors",
@@ -420,6 +481,47 @@ const EN: Dict = {
   pickerSearch: "Search connectors…",
   pickerNoMatch: "No matching connectors",
   pickerDiscover: "Discover connectors",
+  statusConnected: "Connected",
+  statusConnecting: "Connecting",
+  statusReconnecting: "Reconnecting",
+  statusFailed: "Stopped",
+  statusAuth: "Authorization needed",
+  statusCredentials: "Credentials needed",
+  statusClosed: "Disconnected",
+  statusDisabled: "Disabled",
+  toolsUnit: "tools",
+  managedTag: "Managed",
+  migrateOne: "Migrate",
+  migrateHint: "Convert to a DSH 0.3 managed server row to get live status, probe, and restart",
+  migrateTitle: "Migrate to a managed server?",
+  migrateDesc: "The row becomes a DSH 0.3 managed server row; mcp-client-only fields are dropped. The DSH manager takes over after restart, and a backup is written first.",
+  migrateConfirm: "Migrate",
+  toastMigrated: "Migrated to a managed server",
+  runtimeProbe: "Test connection",
+  runtimeRestart: "Reconnect",
+  runtimeUnavailable: "This DSH runtime does not expose the MCP runtime API",
+  toastProbe: "Connection succeeded",
+  toastProbeFailed: "Connection failed",
+  toastRestarted: "Reconnect requested",
+  transferTitle: "Sync to other agents",
+  transferHint: "The server definition is copied to the selected agents; disabled state is not copied.",
+  transferSearch: "Search agents or paths…",
+  transferEmpty: "No writable targets",
+  transferConfirm: "Sync",
+  toastTransferred: "Synced",
+  healthTitle: "MCP connector problems",
+  healthRestart: "Reconnect",
+  healthOpen: "Open connector settings",
+  commandLabel: "MCP connectors",
+  commandDesc: "Search and toggle DSH connectors",
+  commandSearchPlaceholder: "Search connectors…",
+  commandSearchEmpty: "No connectors configured for DSH",
+  commandSearchNoResults: "No matching connectors",
+  toastCommandFailed: "Action failed",
+  nativeAction: "Cross-agent connectors",
+  pluginTabLabel: "MCP connectors",
+  runtimeSection: "Runtime connectors",
+  runtimeSectionHint: "Registered by the DSH manager or other plugins, not in the config files above; status and reconnect only.",
 };
 
 function makeT(ctx: ClientContext): (key: string) => string {
@@ -507,6 +609,8 @@ const ICONS = {
   fold: "M4 8h8M4 12h8M4 4h8",
   bolt: "M9 1.5L3.5 9H8l-1 5.5L12.5 7H8z",
   plug: "M5.5 2v3M10.5 2v3M3.5 5h9v2.5a4.5 4.5 0 0 1-9 0zM8 12v2.5",
+  sync: "M3 5.5h9M9 2.5l3 3-3 3M13 10.5H4M7 13.5l-3-3 3-3",
+  pulse: "M1.5 8h3l1.5-4 2.5 8 1.5-4h4",
 };
 
 function GitHubMark(size = 13) {
@@ -568,6 +672,65 @@ function useHostTheme(): "light" | "dark" {
   return theme;
 }
 
+// ---------- DSH 0.3 受管服务器状态（mcpManager Remote） ----------
+function managerOf(ctx: ClientContext | undefined): RemoteService["mcpManager"] | undefined {
+  try {
+    const remote = ctx?.remote ?? (ctx?.get?.("remote") as RemoteService | undefined);
+    return remote?.mcpManager;
+  } catch {
+    return undefined;
+  }
+}
+
+/** 订阅 mcpManager.watch；0.2/未启用远程时静默返回空状态。 */
+function useManagedStatus(ctx: ClientContext | undefined): { servers: ManagedServerView[]; available: boolean } {
+  const [servers, setServers] = useState<ManagedServerView[]>([]);
+  const [available, setAvailable] = useState(false);
+  useEffect(() => {
+    if (!ctx) return;
+    let disposed = false;
+    const controller = new AbortController();
+    const start = (): boolean => {
+      const manager = managerOf(ctx);
+      if (!manager?.watch) return false;
+      setAvailable(true);
+      void (async () => {
+        try {
+          for await (const list of manager.watch!(controller.signal)) {
+            if (disposed) return;
+            setServers(Array.isArray(list) ? list : []);
+          }
+        } catch { /* 远程未挂载或已断开：保持空状态 */ }
+      })();
+      return true;
+    };
+    if (!start()) {
+      try {
+        ctx.inject?.(["remote", "remote.mcpManager"], () => { if (!disposed) start(); });
+      } catch { /* 老宿主没有该服务 */ }
+    }
+    return () => { disposed = true; controller.abort(); };
+  }, [ctx]);
+  return { servers, available };
+}
+
+function statusMeta(view: ManagedServerView | undefined): { tone: string; key: string; detail?: string } | null {
+  const status = view?.status;
+  if (!status) return null;
+  const lastError = typeof status.lastError === "string" ? status.lastError : undefined;
+  switch (status.state) {
+    case "connected": return { tone: "green", key: "statusConnected", detail: String(status.toolCount ?? 0) };
+    case "connecting": return { tone: "yellow", key: "statusConnecting" };
+    case "reconnecting": return { tone: "yellow", key: "statusReconnecting", detail: lastError };
+    case "failed": return { tone: "red", key: "statusFailed", detail: lastError };
+    case "waiting-authorization": return { tone: "yellow", key: "statusAuth" };
+    case "waiting-credentials": return { tone: "yellow", key: "statusCredentials", detail: lastError };
+    case "closed": return { tone: "gray", key: "statusClosed" };
+    case "disabled": return { tone: "gray", key: "statusDisabled" };
+    default: return null;
+  }
+}
+
 // ---------- 弹窗外壳：ESC 只关最上层弹窗，不透传给宿主（宿主 ESC 会关整个设置页） ----------
 function ModalShell(props: { onClose: () => void; wide?: boolean; fixedHeight?: boolean; children?: React.ReactNode }) {
   const { onClose, wide, fixedHeight, children } = props;
@@ -601,13 +764,15 @@ type ModalState =
   | { type: "customSource" }
   | { type: "catalog" }
   | { type: "json"; name: string; spec: McpServerSpec }
+  | { type: "transfer"; source: SourceView; name: string }
+  | { type: "migrate"; source: SourceView; names: string[] }
   | null;
 
 interface Toast { id: number; text: string; err?: boolean; }
 
 // ---------- 主组件 ----------
-export function McpManagerApp(props: { t: (k: string) => string }) {
-  const { t } = props;
+export function McpManagerApp(props: { t: (k: string) => string; ctx?: ClientContext }) {
+  const { t, ctx } = props;
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -727,6 +892,48 @@ export function McpManagerApp(props: { t: (k: string) => string }) {
     }
   }, [refresh, t, toast]);
 
+  // ---------- DSH 0.3 受管服务器实时状态 ----------
+  const { servers: managedServers } = useManagedStatus(ctx);
+  const managedByName = useMemo(() => {
+    const map = new Map<string, ManagedServerView>();
+    for (const view of managedServers) map.set(view.name, view);
+    return map;
+  }, [managedServers]);
+  const manager = managerOf(ctx);
+
+  const probeServer = useCallback(async (name: string) => {
+    if (!manager?.probe) { toast(t("runtimeUnavailable"), true); return; }
+    setBusy(`probe:${name}`);
+    const controller = new AbortController();
+    try {
+      const result = await manager.probe(name, controller.signal);
+      if (result?.ok === true) {
+        const count = Array.isArray(result.toolNames) ? result.toolNames.length : 0;
+        const ms = Number(result.durationMs ?? 0);
+        toast(`${t("toastProbe")} · ${count} ${t("toolsUnit")} · ${ms}ms`);
+      } else {
+        toast(`${t("toastProbeFailed")}: ${String(result?.message ?? "")}`, true);
+      }
+    } catch (err) {
+      toast(`${t("toastProbeFailed")}: ${err instanceof Error ? err.message : String(err)}`, true);
+    } finally {
+      setBusy(null);
+    }
+  }, [manager, t, toast]);
+
+  const restartServer = useCallback(async (name: string) => {
+    if (!manager?.restart) { toast(t("runtimeUnavailable"), true); return; }
+    setBusy(`restart:${name}`);
+    try {
+      await manager.restart(name);
+      toast(t("toastRestarted"));
+    } catch (err) {
+      toast(`${t("toastFailed")}: ${err instanceof Error ? err.message : String(err)}`, true);
+    } finally {
+      setBusy(null);
+    }
+  }, [manager, t, toast]);
+
   // ---------- 派生数据 ----------
   const sources = snapshot?.sources ?? [];
   const backups = snapshot?.backups ?? [];
@@ -810,6 +1017,19 @@ export function McpManagerApp(props: { t: (k: string) => string }) {
     return sortGroups([...map.values()]);
   }, [allServers, snapshot]);
 
+  const knownServerNames = useMemo(() => {
+    const names = new Set<string>();
+    for (const source of visibleSources) {
+      if (source.active === false) continue;
+      for (const server of source.servers) names.add(server.name);
+    }
+    return names;
+  }, [visibleSources]);
+  const runtimeOnly = useMemo(
+    () => managedServers.filter((view) => !knownServerNames.has(view.name)),
+    [managedServers, knownServerNames],
+  );
+
   // ---------- 渲染 ----------
   const kpiCard = (label: string, value: number, key: string) =>
     h("div", { className: "dmm-kpi", key, title: `${label}: ${value}` },
@@ -835,6 +1055,12 @@ export function McpManagerApp(props: { t: (k: string) => string }) {
     const rowKey = `${source.key}/${server.name}`;
     const isBusy = busy !== null && busy.endsWith(busyKey);
     const transportTone = server.transport === "stdio" ? "gray" : server.transport === "sse" ? "purple" : "blue";
+    const live = source.active === false ? undefined : managedByName.get(server.name);
+    const meta = statusMeta(live);
+    const metaDetail = meta?.key === "statusConnected" ? `${meta.detail ?? "0"} ${t("toolsUnit")}` : meta?.detail;
+    const unhealthy = meta?.key === "statusFailed" || meta?.key === "statusReconnecting"
+      || meta?.key === "statusCredentials";
+    const canSync = sources.some((item) => item.key !== source.key && item.writable);
     return h("div", {
       className: `dmm-server${server.enabled ? "" : " off"}${draggingKey === rowKey ? " dragging" : ""}`,
       key: rowKey,
@@ -866,7 +1092,30 @@ export function McpManagerApp(props: { t: (k: string) => string }) {
       h("div", { className: "dmm-server-cmd", title: server.summary }, server.summary),
       h("div", { className: "dmm-server-foot" },
         h("span", { className: `dmm-tag ${server.enabled ? "green" : "gray"}` }, h("span", { className: "dots" }), server.enabled ? t("enabledTag") : t("disabledTag")),
+        meta
+          ? h("span", { className: `dmm-tag ${meta.tone}`, title: metaDetail }, h("span", { className: "dots" }), t(meta.key), meta.key === "statusConnected" ? ` · ${meta.detail}` : null)
+          : server.managed ? h("span", { className: "dmm-tag blue" }, t("managedTag")) : null,
         h("span", { style: { flex: 1 } }),
+        meta ? h("button", {
+          className: "dmm-icon-btn", title: t("runtimeProbe"), disabled: busy === `probe:${server.name}`,
+          onClick: () => void probeServer(server.name),
+        }, icon(ICONS.pulse, 15)) : null,
+        unhealthy ? h("button", {
+          className: "dmm-icon-btn", title: t("runtimeRestart"), disabled: busy === `restart:${server.name}`,
+          onClick: () => void restartServer(server.name),
+        }, icon(ICONS.refresh, 15)) : null,
+        !server.managed && source.managedRows
+          ? h("button", {
+              className: "dmm-btn dmm-btn-secondary dmm-btn-sm", title: t("migrateHint"),
+              onClick: () => setModal({ type: "migrate", source, names: [server.name] }),
+            }, t("migrateOne"))
+          : null,
+        canSync
+          ? h("button", {
+              className: "dmm-icon-btn", title: t("transferTitle"),
+              onClick: () => setModal({ type: "transfer", source, name: server.name }),
+            }, icon(ICONS.sync, 15))
+          : null,
         h("button", { className: "dmm-btn dmm-btn-secondary dmm-btn-sm", onClick: () => setModal({ type: "json", name: server.name, spec: server.spec }) }, t("detailJson")),
         h("button", { className: "dmm-btn dmm-btn-secondary dmm-btn-sm", disabled: !source.writable, onClick: () => setModal({ type: "edit", source: source.key, name: server.name, spec: server.spec }) }, t("detailEdit")),
         h("button", { className: "dmm-btn dmm-btn-danger dmm-btn-sm", disabled: !source.writable, onClick: () => setModal({ type: "delete", source: source.key, name: server.name }) }, t("detailDelete"))));
@@ -916,6 +1165,39 @@ export function McpManagerApp(props: { t: (k: string) => string }) {
             ? h("div", { className: "dmm-server-grid" }, servers.map((row) => serverCard(row.source, row.server, { groupKey: key, rows: servers })))
             : h("div", { className: "dmm-empty" }, primary.error ?? t("emptySource")))));
   };
+
+  const runtimeSection = () => runtimeOnly.length
+    ? h("section", { className: "dmm-card", key: "runtime-only" },
+        h("div", { className: "dmm-card-head" },
+          h("div", { className: "grow" },
+            h("div", { className: "dmm-card-title" }, t("runtimeSection")),
+            h("div", { className: "dmm-card-sub" }, t("runtimeSectionHint"))),
+          h("span", { className: "dmm-nav-count" }, runtimeOnly.length)),
+        h("div", { className: "dmm-server-grid" }, runtimeOnly.map((view) => {
+          const meta = statusMeta(view);
+          const detail = meta?.key === "statusConnected"
+            ? `${meta.detail ?? "0"} ${t("toolsUnit")}`
+            : meta?.detail ?? "";
+          const unhealthy = meta?.key === "statusFailed" || meta?.key === "statusReconnecting"
+            || meta?.key === "statusCredentials";
+          return h("div", { className: "dmm-server", key: view.name },
+            h("div", { className: "dmm-server-top" },
+              h("span", { className: "dmm-server-name", title: view.name }, view.name),
+              meta ? h("span", { className: `dmm-tag ${meta.tone}`, title: detail }, h("span", { className: "dots" }), t(meta.key)) : null),
+            h("div", { className: "dmm-server-cmd", title: detail }, detail || t("managedTag")),
+            h("div", { className: "dmm-server-foot" },
+              h("span", { className: "dmm-tag blue" }, t("managedTag")),
+              h("span", { style: { flex: 1 } }),
+              meta ? h("button", {
+                className: "dmm-icon-btn", title: t("runtimeProbe"),
+                onClick: () => void probeServer(view.name),
+              }, icon(ICONS.pulse, 15)) : null,
+              unhealthy ? h("button", {
+                className: "dmm-icon-btn", title: t("runtimeRestart"),
+                onClick: () => void restartServer(view.name),
+              }, icon(ICONS.refresh, 15)) : null));
+        })))
+    : null;
 
   const backupRow = (backup: BackupEntry) =>
     h("div", { className: "dmm-backup-row", key: backup.id },
@@ -988,8 +1270,8 @@ export function McpManagerApp(props: { t: (k: string) => string }) {
           ? h("section", { className: "dmm-card" },
               h("div", { className: "dmm-card-head" }, h("div", { className: "dmm-card-title" }, t("navBackups"))),
               backups.length ? h("div", { className: "dmm-backup-list" }, backups.map(backupRow)) : h("div", { className: "dmm-empty" }, t("backupEmpty")))
-          : grouped.length
-            ? grouped.map(sourceSection)
+          : grouped.length || runtimeOnly.length
+            ? [...grouped.map(sourceSection), runtimeSection()]
             : h("div", { className: "dmm-card" }, h("div", { className: "dmm-empty" }, t("empty")))),
     // ---------- toast ----------
     toasts.length ? h("div", { className: "dmm-toast-wrap" }, toasts.map((item) => h("div", { key: item.id, className: `dmm-toast${item.err ? " err" : ""}` }, item.text))) : null,
@@ -1075,9 +1357,73 @@ function renderModal(
     case "catalog":
       return h(CatalogModal, { t, sources: ctx.sources, refresh: ctx.refresh, toast: ctx.toast, close });
 
+    case "transfer":
+      return h(TransferModal, { modal, t, sources: ctx.sources, close, mutate });
+
+    case "migrate":
+      return overlay([
+        head(t("migrateTitle")),
+        h("div", { className: "dmm-modal-body", key: "b" },
+          h("div", null, `${modal.names.join(", ")} — ${t("migrateDesc")}`)),
+        h("div", { className: "dmm-modal-foot", key: "f" },
+          h("button", { className: "dmm-btn dmm-btn-secondary", onClick: close }, t("cancel")),
+          h("button", {
+            className: "dmm-btn dmm-btn-primary",
+            onClick: () => mutate("/migrate", { source: modal.source.key, names: modal.names }, t("toastMigrated")),
+          }, t("migrateConfirm"))),
+      ]);
+
     case "edit":
       return h(EditServerModal, { modal, t, sources: ctx.sources, close, mutate });
   }
+}
+
+// ---------- 跨 Agent 同步 ----------
+function TransferModal(props: {
+  modal: { type: "transfer"; source: SourceView; name: string };
+  t: (k: string) => string;
+  sources: SourceView[];
+  close: () => void;
+  mutate: (path: string, body: Record<string, unknown>, done: string) => Promise<void>;
+}) {
+  const { modal, t, sources, close, mutate } = props;
+  const [targets, setTargets] = useState<string[]>([]);
+  const [search, setSearch] = useState("");
+  const candidates = sources.filter((source) =>
+    source.key !== modal.source.key && source.writable && !source.error);
+  const q = search.trim().toLowerCase();
+  const filtered = q
+    ? candidates.filter((source) => `${source.label} ${source.path ?? ""}`.toLowerCase().includes(q))
+    : candidates;
+  const toggle = (key: string) => setTargets((list) =>
+    list.includes(key) ? list.filter((item) => item !== key) : [...list, key]);
+  return h(ModalShell, { onClose: close },
+    h("div", { className: "dmm-modal-head" },
+      h("div", { className: "dmm-modal-title" }, `${modal.name} · ${t("transferTitle")}`),
+      h("button", { className: "dmm-close", onClick: close }, icon(ICONS.close))),
+    h("div", { className: "dmm-modal-body" },
+      h("div", { className: "dmm-field-hint" }, t("transferHint")),
+      h("input", {
+        className: "dmm-input", value: search, placeholder: t("transferSearch"),
+        onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value),
+      }),
+      h("div", { className: "dmm-transfer-list" },
+        filtered.length
+          ? filtered.map((source) => h("label", { className: "dmm-transfer-row", key: source.key },
+              h("input", {
+                type: "checkbox", checked: targets.includes(source.key),
+                onChange: () => toggle(source.key),
+              }),
+              h("span", { className: "grow" },
+                h("span", { className: "dmm-transfer-label" }, source.label),
+                h("span", { className: "dmm-transfer-path", title: source.path ?? "" }, source.path ?? "—"))))
+          : h("div", { className: "dmm-empty" }, t("transferEmpty")))),
+    h("div", { className: "dmm-modal-foot" },
+      h("button", { className: "dmm-btn dmm-btn-secondary", onClick: close }, t("cancel")),
+      h("button", {
+        className: "dmm-btn dmm-btn-primary", disabled: targets.length === 0,
+        onClick: () => void mutate("/transfer", { from: modal.source.key, names: [modal.name], to: targets }, t("toastTransferred")),
+      }, `${t("transferConfirm")}${targets.length ? ` (${targets.length})` : ""}`)));
 }
 
 // ---------- 编辑/新增服务器弹窗 ----------
@@ -2259,7 +2605,7 @@ function CatalogInstallView(props: {
 // ➕ 所在的 composer 左排：插头按钮 + 已启用连接器的首字母 chip。
 // 悬停/点击弹出自绘浮层（portal 到 document.body，composer 容器会裁剪 fixed 元素），
 // 浮层里直接开关 DSH 自己的 MCP 服务器；chip = 当前启用中的连接器，点 chip 打开浮层。
-interface PickerRow { sourceKey: string; writable: boolean; server: ServerView; }
+interface PickerRow { sourceKey: string; writable: boolean; active?: boolean; server: ServerView; }
 
 // 宿主没有直给的「打开某节设置」服务；设置壳挂在 sidebar.settings 槽位上并公开 store seat
 //（actions.openSection 一次设好 activeId + open）。老壳没有 openSection 时退回
@@ -2306,9 +2652,14 @@ function openPluginSettings(ctx: ClientContext, sectionId: string, label: () => 
   return true;
 }
 
-function ComposerConnectorPicker(props: { t: (k: string) => string; onOpenSettings?: () => void }) {
-  const { t, onOpenSettings } = props;
+function ComposerConnectorPicker(props: { t: (k: string) => string; ctx?: ClientContext; onOpenSettings?: () => void }) {
+  const { t, ctx, onOpenSettings } = props;
   const theme = useHostTheme();
+  const { servers: managedServers } = useManagedStatus(ctx);
+  const unhealthyCount = managedServers.filter((view) => {
+    const state = view.status?.state;
+    return state === "failed" || state === "reconnecting" || state === "waiting-authorization" || state === "waiting-credentials";
+  }).length;
   const [rows, setRows] = useState<PickerRow[] | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -2341,7 +2692,7 @@ function ComposerConnectorPicker(props: { t: (k: string) => string; onOpenSettin
       const list: PickerRow[] = [];
       for (const source of data.sources ?? []) {
         if ((source.group ?? source.key) !== "dsh" || source.error) continue;
-        for (const server of source.servers) list.push({ sourceKey: source.key, writable: source.writable, server });
+        for (const server of source.servers) list.push({ sourceKey: source.key, writable: source.writable, active: source.active, server });
       }
       setRows(list);
       setSnapshot(data);
@@ -2350,6 +2701,12 @@ function ComposerConnectorPicker(props: { t: (k: string) => string; onOpenSettin
       setLoadError(String(err instanceof Error ? err.message : err));
     }
   }, []);
+
+  const managedByName = useMemo(() => {
+    const map = new Map<string, ManagedServerView>();
+    for (const view of managedServers) map.set(view.name, view);
+    return map;
+  }, [managedServers]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -2497,13 +2854,15 @@ function ComposerConnectorPicker(props: { t: (k: string) => string; onOpenSettin
               ? h("div", { className: "dmm-cp-empty" }, t("pickerNoMatch"))
               : filtered.map((row, index) => {
                 const rowKey = `${row.sourceKey}/${row.server.name}`;
+                const meta = row.active === false ? null : statusMeta(managedByName.get(row.server.name));
                 return h("div", {
                   className: `dmm-cp-row${row.server.enabled ? "" : " off"}${index === activeIndex ? " active" : ""}`,
                   key: rowKey,
                   onMouseEnter: () => setActive(index),
                 },
                   h("div", { className: "dmm-cp-row-main" },
-                    h("div", { className: "dmm-cp-row-name" }, row.server.name, h("span", { className: "dmm-tag gray" }, row.server.transport)),
+                    h("div", { className: "dmm-cp-row-name" }, row.server.name, h("span", { className: "dmm-tag gray" }, row.server.transport),
+                      meta ? h("span", { className: `dmm-tag ${meta.tone}` }, h("span", { className: "dots" }), t(meta.key)) : null),
                     h("div", { className: "dmm-cp-row-sub", title: row.server.summary }, row.server.summary)),
                   h("button", {
                     className: "dmm-switch", role: "switch", "aria-checked": row.server.enabled,
@@ -2544,7 +2903,7 @@ function ComposerConnectorPicker(props: { t: (k: string) => string; onOpenSettin
     h("button", {
       ref: btnRef, type: "button",
       className: `dmm-cp-btn${open ? " on" : ""}`,
-      title: enabled.length ? `${t("pickerTitle")} · ${enabled.length}` : t("pickerTitle"),
+      title: `${t("pickerTitle")}${enabled.length ? ` · ${enabled.length}` : ""}${unhealthyCount ? ` · ${unhealthyCount} ${t("healthTitle")}` : ""}`,
       onMouseEnter: scheduleOpen,
       onMouseLeave: scheduleClose,
       onClick: () => { clearTimers(); if (mode === "pinned") setMode("closed"); else show("pinned"); },
@@ -2552,9 +2911,148 @@ function ComposerConnectorPicker(props: { t: (k: string) => string; onOpenSettin
       icon(ICONS.plug, 15),
       enabled.length
         ? h("span", { className: "dmm-cp-badge", "aria-hidden": true }, enabled.length > 99 ? "99+" : String(enabled.length))
-        : null),
+        : null,
+      unhealthyCount ? h("span", { className: "dmm-cp-alert", "aria-hidden": true }) : null),
     open && pos ? createPortal(popup, document.body) : null,
     catalogLayer);
+}
+
+// ---------- 会话面板：连接器异常 ----------
+export function ConnectorHealthSection(props: { t: (k: string) => string; ctx: ClientContext; onOpen: () => void }) {
+  const { t, ctx, onOpen } = props;
+  const theme = useHostTheme();
+  const { servers } = useManagedStatus(ctx);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const bad = servers.filter((view) => {
+    const state = view.status?.state;
+    return state === "failed" || state === "reconnecting" || state === "waiting-authorization" || state === "waiting-credentials";
+  });
+  if (!bad.length) return null;
+  const restart = async (name: string) => {
+    const manager = managerOf(ctx);
+    if (!manager?.restart) return;
+    setBusy(name);
+    setError(null);
+    try {
+      await manager.restart(name);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return h("div", { className: "dmm dmm-health", "data-theme": theme },
+    h("style", null, BOARD_CSS),
+    h("div", { className: "dmm-health-head" },
+      h("span", { className: "dmm-health-title" }, t("healthTitle")),
+      h("span", { className: "dmm-tag red" }, h("span", { className: "dots" }), String(bad.length)),
+      h("span", { style: { flex: 1 } }),
+      h("button", { className: "dmm-btn dmm-btn-secondary dmm-btn-sm", onClick: onOpen }, t("healthOpen"))),
+    error ? h("div", { className: "dmm-health-error" }, error) : null,
+    h("div", { className: "dmm-health-list" }, bad.map((view) => {
+      const meta = statusMeta(view);
+      const detail = meta?.key === "statusConnected" ? `${meta.detail ?? "0"} ${t("toolsUnit")}` : meta?.detail;
+      const retryable = meta?.key === "statusFailed" || meta?.key === "statusReconnecting" || meta?.key === "statusCredentials";
+      return h("div", { className: "dmm-health-row", key: view.name },
+        h("span", { className: "dmm-health-name" }, view.name),
+        meta ? h("span", { className: `dmm-tag ${meta.tone}`, title: detail }, h("span", { className: "dots" }), t(meta.key)) : null,
+        h("span", { className: "dmm-health-detail", title: detail }, detail ?? ""),
+        retryable ? h("button", {
+          className: "dmm-btn dmm-btn-secondary dmm-btn-sm", disabled: busy === view.name,
+          onClick: () => void restart(view.name),
+        }, t("healthRestart")) : null);
+    })));
+}
+
+/** 不依赖宿主 toast 服务的轻量提示（命令面板等无面板上下文的场景）。 */
+function floatingToast(text: string, err?: boolean) {
+  try {
+    const el = document.createElement("div");
+    el.textContent = text;
+    el.style.cssText = [
+      "position:fixed", "left:50%", "bottom:28px", "transform:translateX(-50%)",
+      "z-index:2147483000", "max-width:min(520px,80vw)", "padding:8px 14px",
+      "border-radius:10px", "font-size:13px", "line-height:18px",
+      "color:#fff", `background:${err ? "rgba(190,45,45,.94)" : "rgba(32,36,44,.94)"}`,
+      "box-shadow:0 8px 28px rgba(0,0,0,.28)", "pointer-events:none",
+    ].join(";");
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  } catch { /* 无 DOM 时忽略 */ }
+}
+
+// ---------- 斜杠命令 /mcp ----------
+function registerMcpCommand(ctx: ClientContext, t: (k: string) => string) {
+  const register = (scope: ClientContext) => {
+    const commandUi = scope.commandUi ?? (scope.get?.("commandUi") as ClientContext["commandUi"] | undefined);
+    if (!commandUi?.register) return;
+    try {
+      commandUi.register({
+        name: "mcp",
+        label: () => t("commandLabel"),
+        description: () => t("commandDesc"),
+        available: () => true,
+        ui: {
+          kind: "popupSelect",
+          searchLabels: () => ({
+            placeholder: t("commandSearchPlaceholder"),
+            empty: t("commandSearchEmpty"),
+            noResults: t("commandSearchNoResults"),
+          }),
+          options: async (_session: unknown, signal: AbortSignal) => {
+            const data = await callApi<Snapshot>("/state");
+            if (signal.aborted) return [];
+            const out: Array<Record<string, unknown>> = [];
+            for (const source of data.sources ?? []) {
+              if ((source.group ?? source.key) !== "dsh" || source.error) continue;
+              for (const server of source.servers) {
+                out.push({
+                  id: JSON.stringify([source.key, server.name]),
+                  label: server.name,
+                  detail: server.summary,
+                  badge: server.enabled ? t("enabledTag") : t("disabledTag"),
+                  group: { name: source.key, label: source.label },
+                });
+              }
+            }
+            return out;
+          },
+          onSelect: async (option: { id?: string }) => {
+            let sourceKey = "";
+            let name = "";
+            try {
+              const parsed = JSON.parse(String(option.id ?? "")) as [string, string];
+              sourceKey = String(parsed[0] ?? "");
+              name = String(parsed[1] ?? "");
+            } catch { return; }
+            if (!sourceKey || !name) return;
+            try {
+              const data = await callApi<Snapshot>("/state");
+              const source = (data.sources ?? []).find((item) => item.key === sourceKey);
+              const server = source?.servers.find((item) => item.name === name);
+              if (!server) throw new Error(t("pickerFailed"));
+              await callApi(server.enabled ? "/disable" : "/enable", {
+                method: "POST", headers: MUTATION_HEADERS,
+                body: JSON.stringify({ source: sourceKey, name }),
+              });
+              floatingToast(`${name} · ${server.enabled ? t("toastDisabled") : t("toastEnabled")}`);
+            } catch (err) {
+              floatingToast(`${t("toastCommandFailed")}: ${err instanceof Error ? err.message : String(err)}`, true);
+            }
+          },
+        },
+      });
+    } catch (reason) {
+      console.warn("mcp-manager: register /mcp command failed:", reason);
+    }
+  };
+  try {
+    if (typeof ctx.inject === "function") ctx.inject(["commandUi"], register);
+    else register(ctx);
+  } catch (reason) {
+    console.warn("mcp-manager: inject commandUi failed:", reason);
+  }
 }
 
 // ---------- 入口 ----------
@@ -2575,7 +3073,8 @@ function McpNavIcon(props?: { size?: number }) {
 export function apply(ctx: ClientContext) {
   const t = makeT(ctx);
 
-  const renderPanel = () => h(McpManagerApp, { t });
+  const renderPanel = () => h(McpManagerApp, { t, ctx });
+  const openSettings = () => { openPluginSettings(ctx, "mcp-manager", () => t("title")); };
 
   // 设置页入口
   if (ctx.slots && typeof ctx.slots.inject === "function") {
@@ -2620,7 +3119,8 @@ export function apply(ctx: ClientContext) {
             { name: "conversation.input.left", id: "mcp-manager-connectors", order: 90, label: () => t("pickerTitle"), locale: NS },
             () => h(ComposerConnectorPicker, {
               t,
-              onOpenSettings: () => { openPluginSettings(ctx, "mcp-manager", () => t("title")); },
+              ctx,
+              onOpenSettings: openSettings,
             }),
           );
         } catch (reason) {
@@ -2631,7 +3131,68 @@ export function apply(ctx: ClientContext) {
     } catch (reason) {
       console.warn("mcp-manager: inject conversation.input.left failed:", reason);
     }
+
+    // 插件页一级 Tab：连接器中心（DSH 0.3 的 plugins.tab）
+    try {
+      ctx.slots.inject("plugins.tab", () => {
+        try {
+          return ctx.slots!.register(
+            { name: "plugins.tab", id: "mcp-connectors", order: 20, label: () => t("pluginTabLabel"), locale: NS },
+            () => h(McpManagerApp, { t, ctx }),
+          );
+        } catch (reason) {
+          console.warn("mcp-manager: register plugins.tab failed:", reason);
+          return () => {};
+        }
+      });
+    } catch (reason) {
+      console.warn("mcp-manager: inject plugins.tab failed:", reason);
+    }
+
+    // 原生「连接器」页的按钮：跳到我们的跨 Agent 管理页（实验性标签启用时才出现）
+    try {
+      ctx.slots.inject("connectors.actions", () => {
+        try {
+          return ctx.slots!.register(
+            { name: "connectors.actions", id: "mcp-connectors", order: 50, label: () => t("nativeAction"), locale: NS },
+            () => h("button", {
+              type: "button",
+              onClick: openSettings,
+              style: {
+                padding: "4px 10px", border: "1px solid var(--border-button-default)",
+                borderRadius: "999px", background: "var(--bg-primary-default)",
+                color: "var(--text-primary)", fontSize: "12px", lineHeight: "18px", cursor: "pointer",
+              },
+            }, t("nativeAction")),
+          );
+        } catch (reason) {
+          console.warn("mcp-manager: register connectors.actions failed:", reason);
+          return () => {};
+        }
+      });
+    } catch (reason) {
+      console.warn("mcp-manager: inject connectors.actions failed:", reason);
+    }
+
+    // 会话面板：只显示异常连接器（失败 / 重连 / 待授权）
+    try {
+      ctx.slots.inject("conversation.session.panel.section", () => {
+        try {
+          return ctx.slots!.register(
+            { name: "conversation.session.panel.section", id: "mcp-connectors", order: 90, label: () => t("healthTitle"), locale: NS },
+            () => h(ConnectorHealthSection, { t, ctx, onOpen: openSettings }),
+          );
+        } catch (reason) {
+          console.warn("mcp-manager: register session panel failed:", reason);
+          return () => {};
+        }
+      });
+    } catch (reason) {
+      console.warn("mcp-manager: inject session panel failed:", reason);
+    }
   }
+
+  registerMcpCommand(ctx, t);
 }
 
 export const inject = ["slots", "locale"];

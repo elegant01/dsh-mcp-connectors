@@ -25,13 +25,22 @@ This plugin auto-discovers those files, shows them in one panel, and lets you to
 ## Features
 
 - **Auto-discovery** — scans `~`, `%APPDATA%` and `%LOCALAPPDATA%` (macOS/Linux equivalents included), identifies configs by file name **and** content (`mcpServers` / `mcp` keys, `[mcp_servers]` sections). First scan ≈250 ms on a typical dev machine, then cached.
-- **Multi-format support** — JSON (`mcpServers`), OpenCode-style (`mcp`), Codex TOML (`[mcp_servers.*]`), DSH's `cordis.patch.yml` (`@deepseek-ai/dsh-mcp-client` entries), and JSONC (comments / trailing commas). TOML and YAML are rewritten entry-by-entry so comments and unrelated settings survive byte-for-byte.
+- **Multi-format support** — JSON (`mcpServers`), OpenCode-style (`mcp`), Codex TOML (`[mcp_servers.*]`), DSH's `cordis.patch.yml` (static `@deepseek-ai/dsh-mcp-client` entries and 0.3 `@deepseek-ai/dsh-mcp-manager/server` managed rows), and JSONC (comments / trailing commas). TOML and YAML are rewritten entry-by-entry so comments and unrelated settings survive byte-for-byte.
 - **Safe writes** — every write snapshots the original file into `~/.dsh/mcp-connectors/backups/` (last 100 kept). Restore any version with one click; the restore itself is backed up too.
 - **Enable / disable** — MCP has no cross-tool `disabled` flag, so disabling removes the entry from the config and keeps its definition in the manager state; enabling writes it back.
 - **Product grouping** — tools that split their config across files (e.g. WorkBuddy user-level + connectors) render as one card, each server still bound to its own file.
 - **Connector catalog** — four sources: the official [MCP Registry](https://registry.modelcontextprotocol.io/) (live search + paging), the [mcp.so Top 100](https://mcp.so/zh/rankings/servers) (details and install, with an offline cache), the local **WorkBuddy official connector marketplace** (MCP connectors install back into WorkBuddy; CLI connectors are browse-only), and the **Qoder official connector marketplace** (300+ connectors via its public API; OAuth connectors install into Qoder / Qoder CN with one click, while gateway-hosted or API-key connectors are marked browse-only with a pointer to install inside Qoder). Pick target agents, fill in parameters, install in one click; installed entries can be toggled or uninstalled in place. Every entry has a detail view (repository / website, README, launch command, environment, parameters). If all online sources are unavailable and WorkBuddy is not installed, the 7 built-in reference implementations appear as an offline fallback.
+- **Cross-agent sync** — copy any server to other writable sources; DSH 0.3 targets are written as managed rows and validate the server-name rule.
 - **Drag to reorder** — display-only ordering stored in plugin state; config files are never touched.
 - **Panel that fits the settings page** — vertical layout, sticky section headers, collapsible groups, status/agent filters, back-to-top, and light/dark that follows the host theme.
+
+### DSH 0.3 integration
+
+- **Managed server rows** — new or synced DSH servers in a 0.3 profile are written as `@deepseek-ai/dsh-mcp-manager/server` rows; static rows migrate in one step with a backup first.
+- **Live status** — cards show connected (tool count), connecting, reconnecting, stopped, authorization needed, and credentials needed. Managed servers support test connection and reconnect. Servers registered by the manager or other plugins appear under **Runtime connectors**.
+- **`/mcp` command** — search and toggle DSH connectors from the composer.
+- **Plugins page tab** — a new **MCP connectors** tab; when the experimental native Connectors tab is enabled, a **Cross-agent connectors** button appears there too.
+- **Session panel** — **MCP connector problems** appears only for failed, reconnecting, authorization-needed, or credentials-needed servers, with a reconnect action.
 
 ![Dark theme](assets/screenshots/panel-dark.png)
 
@@ -39,7 +48,7 @@ This plugin auto-discovers those files, shows them in one panel, and lets you to
 
 | Agent | Path | Format |
 | --- | --- | --- |
-| DSH | `~/.dsh/profiles/<profile>/cordis.patch.yml` | YAML `@deepseek-ai/dsh-mcp-client` entries |
+| DSH | `~/.dsh/profiles/<profile>/cordis.patch.yml` | YAML `@deepseek-ai/dsh-mcp-client` / `@deepseek-ai/dsh-mcp-manager/server` entries |
 | DSH (legacy) | `~/.dsh/mcp.json` | JSON `mcpServers` |
 | Claude Code | `~/.claude.json` | JSON `mcpServers` |
 | Codex | `~/.codex/config.toml` | TOML `[mcp_servers.*]` |

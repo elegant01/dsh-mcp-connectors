@@ -94,6 +94,7 @@ const DSH_PATCH_TEXT = [
   "        command: node",
   "        args:",
   "          - 'F:/x/index.mjs'",
+  "        cwd: 'F:/work'",
   "        failOnStartupError: false",
   "",
   "- id: mcp-win",
@@ -118,6 +119,10 @@ const DSH_PATCH_TEXT = [
 ].join("\n");
 await mkdir(DSH_PROFILE, { recursive: true });
 await writeFile(DSH_PATCH, DSH_PATCH_TEXT);
+// 0.3 profile：新服务器应写成受管服务器行
+await writeFile(join(DSH_PROFILE, "package.json"), JSON.stringify({
+  dependencies: { "@deepseek-ai/dsh-mcp-client": "0.3.0-rc.1" },
+}, null, 2));
 
 // WorkBuddy：官方连接器市场缓存（mcp.json + token-schema.json + cli.json）
 const WB_ROOT = join(HOME, ".workbuddy", "connectors-marketplace");
@@ -274,14 +279,19 @@ await test("启用清掉 disabled 且保留其它条目", async () => {
   assert.ok(text.includes("# DSH patch 注释必须保留"));
 });
 
-await test("新增服务器追加为 insert 条目", async () => {
+await test("新增服务器在 0.3 写成受管服务器行", async () => {
   const r = await core.upsertServer({ source: "dsh-profile-desktop", name: "new-mcp", command: "npx", args: ["-y", "x"] }, log);
   assert.equal(r.ok, true);
   const text = await readFile(DSH_PATCH, "utf8");
   assert.ok(text.includes("- insert:"));
   assert.ok(text.includes("serverName: 'new-mcp'"));
+  assert.ok(text.includes("name: '@deepseek-ai/dsh-mcp-manager/server'"));
+  assert.ok(text.includes("id: mcp-server-new-mcp"));
   const snap = await core.snapshot();
-  assert.equal(snap.sources.find((s) => s.key === "dsh-profile-desktop").servers.length, 3);
+  const source = snap.sources.find((s) => s.key === "dsh-profile-desktop");
+  assert.equal(source.servers.length, 3);
+  assert.equal(source.servers.find((s) => s.name === "new-mcp").managed, true);
+  assert.equal(source.managedRows, true);
 });
 
 await test("编辑已有服务器保留 reconnect/env", async () => {
@@ -292,6 +302,23 @@ await test("编辑已有服务器保留 reconnect/env", async () => {
   assert.ok(text.includes("w2.exe"));
   assert.ok(text.includes("initialDelayMs: 500"));
   assert.ok(text.includes("B: '1'"));
+});
+
+await test("迁移静态行为受管行：保留命令/注释，丢弃 mcp-client 专有字段", async () => {
+  const result = await core.migrateDshServers("dsh-profile-desktop", ["dify-canvas"], log);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.migrated, ["dify-canvas"]);
+  const text = await readFile(DSH_PATCH, "utf8");
+  assert.ok(text.includes("id: mcp-server-dify-canvas"));
+  assert.ok(text.includes("name: '@deepseek-ai/dsh-mcp-manager/server'"));
+  assert.ok(text.includes("# DSH patch 注释必须保留"));
+  assert.ok(text.includes("F:/x/index.mjs"));
+  assert.ok(text.includes("cwd: 'F:/work'"), "受管行支持的 cwd 必须保留");
+  assert.ok(!text.includes("failOnStartupError"), "受管行不接受 mcp-client 专有字段");
+  const snap = await core.snapshot();
+  const source = snap.sources.find((s) => s.key === "dsh-profile-desktop");
+  assert.equal(source.servers.find((s) => s.name === "dify-canvas").managed, true);
+  assert.equal(source.servers.find((s) => s.name === "windows").managed, undefined);
 });
 
 await test("删除只移除目标条目", async () => {
@@ -471,6 +498,8 @@ await test("host 路由：catalog install/uninstall 走写接口门禁", async (
   assert.ok(routes.get("/api/dsh-mcp-connectors/catalog/trae"));
   assert.ok(routes.get("/api/dsh-mcp-connectors/catalog/trae/readme"));
   assert.ok(routes.get("/api/dsh-mcp-connectors/catalog/reachability"));
+  assert.ok(routes.get("/api/dsh-mcp-connectors/transfer"));
+  assert.ok(routes.get("/api/dsh-mcp-connectors/migrate"));
 
   const makeRequest = (path, body, headers = {}) => new Request(`http://localhost${path}`, {
     method: "POST",
@@ -881,6 +910,17 @@ await test("JSONC（注释/尾逗号）可解析", async () => {
   const items = await discover.discoverSources(new Set());
   const jsonc = items.find((i) => i.path.includes("vscode-jsonc"));
   assert.ok(jsonc, "应发现 JSONC 配置");
+});
+
+await test("跨 Agent 复制：保留命令/URL，不复制停用状态", async () => {
+  const result = await core.transferServers({ from: "claude", names: ["remote"], to: ["cursor"] }, log);
+  assert.equal(result.results[0].ok, true);
+  const snap = await core.snapshot();
+  const cursor = snap.sources.find((s) => s.key === "cursor");
+  const copied = cursor.servers.find((s) => s.name === "remote");
+  assert.equal(copied.spec.url, "https://example.com/mcp");
+  assert.equal(copied.spec.headers.Authorization, "Bearer x");
+  assert.equal(copied.enabled, true);
 });
 
 await test("自动发现清单外 agent", async () => {

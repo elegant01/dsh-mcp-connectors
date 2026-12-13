@@ -19,6 +19,8 @@ import {
   setOrder,
   installCatalogServers,
   uninstallCatalogServers,
+  migrateDshServers,
+  transferServers,
   managerDir,
   type CatalogInstallSpec,
 } from "./core.js";
@@ -345,6 +347,26 @@ export function apply(ctx: HostContext) {
       path: `${API_PREFIX}/delete`,
       methods: ["POST"],
       fetch: (req: Request) => handlePost(req, (b) => deleteServer(String(b.source || ""), String(b.name || ""), log)),
+    },
+    {
+      // 跨 Agent 复制：from + names -> to[]
+      path: `${API_PREFIX}/transfer`,
+      methods: ["POST"],
+      fetch: (req: Request) => handlePost(req, (b) => transferServers({
+        from: String(b.from || ""),
+        names: Array.isArray(b.names) ? (b.names as string[]) : undefined,
+        to: Array.isArray(b.to) ? (b.to as string[]) : [],
+      }, log)),
+    },
+    {
+      // DSH 静态 mcp-client 行 -> 0.3 受管服务器行
+      path: `${API_PREFIX}/migrate`,
+      methods: ["POST"],
+      fetch: (req: Request) => handlePost(req, (b) => migrateDshServers(
+        String(b.source || ""),
+        Array.isArray(b.names) ? (b.names as string[]) : undefined,
+        log,
+      )),
     },
     {
       path: `${API_PREFIX}/backup-restore`,

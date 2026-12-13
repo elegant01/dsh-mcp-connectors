@@ -22,6 +22,8 @@ export interface ServerView {
   summary: string;
   spec: McpServerSpec;
   enabled: boolean;
+  /** DSH 0.3+ 的受管服务器行（@deepseek-ai/dsh-mcp-manager/server）；老静态行没有此标记 */
+  managed?: boolean;
 }
 
 export type SourceFormat = "json-mcpServers" | "json-mcp" | "toml-codex" | "cordis-yaml";
@@ -39,6 +41,10 @@ export interface SourceDef {
   /** 产品归组：同一产品的多个配置文件在面板上合成一张卡片 */
   group?: string;
   groupLabel?: string;
+  /** 该来源的新服务器写成 DSH 0.3 的受管服务器行 */
+  managedRows?: boolean;
+  /** 是否为当前 DSH 进程正在运行的 profile（实时状态只对活动 profile 有意义） */
+  active?: boolean;
 }
 
 export interface SourceView {
@@ -57,6 +63,10 @@ export interface SourceView {
   /** 产品归组键与显示名 */
   group?: string;
   groupLabel?: string;
+  /** 新服务器会写成 DSH 0.3 的受管服务器行 */
+  managedRows?: boolean;
+  /** 是否是当前 DSH 进程的活动 profile */
+  active?: boolean;
 }
 
 export interface BackupEntry {

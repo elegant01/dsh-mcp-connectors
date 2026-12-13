@@ -283,7 +283,20 @@ export const BOARD_CSS = `
   padding:6px 8px;
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 }
-.dmm-server-foot { display:flex; align-items:center; gap:8px; }
+.dmm-server-foot { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+
+/* ---------- 跨 Agent 同步 ---------- */
+.dmm-transfer-list { display:flex; flex-direction:column; gap:6px; max-height:300px; overflow:auto; margin-top:10px; }
+.dmm-transfer-row {
+  display:flex; align-items:center; gap:10px;
+  padding:8px 10px; border:1px solid var(--border-table); border-radius:var(--r-ctl);
+  cursor:pointer;
+}
+.dmm-transfer-row:hover { background:var(--bg-primary-hover); }
+.dmm-transfer-row input { flex:none; }
+.dmm-transfer-row .grow { display:flex; flex-direction:column; min-width:0; }
+.dmm-transfer-label { font-size:13px; font-weight:500; }
+.dmm-transfer-path { font-size:11px; color:var(--text-tertiary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 /* ---------- 标签 ---------- */
 .dmm-tag {
@@ -536,6 +549,16 @@ export const BOARD_CSS = `
 .dmm-check input { accent-color:var(--accent-500); width:15px; height:15px; }
 .dmm-req { color:var(--text-error); }
 
+/* ---------- 会话面板：连接器异常 ---------- */
+.dmm.dmm-health { background:transparent; min-height:0; font-size:12px; }
+.dmm-health-head { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+.dmm-health-title { font-size:13px; font-weight:600; }
+.dmm-health-list { display:flex; flex-direction:column; gap:6px; }
+.dmm-health-row { display:flex; align-items:center; gap:8px; min-width:0; }
+.dmm-health-name { font-weight:500; flex:none; max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dmm-health-detail { flex:1; min-width:0; color:var(--text-tertiary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dmm-health-error { color:var(--text-error); margin-bottom:6px; word-break:break-word; }
+
 /* ---------- 响应式 ---------- */
 @media (max-width:1080px) { .dmm-kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:640px) {
@@ -572,6 +595,11 @@ export const PICKER_CSS = `
   border-radius:7px; border:1.5px solid var(--bg-full);
   background:var(--dmm-accent); color:#fff;
   font-size:9px; font-weight:700; line-height:1;
+  pointer-events:none;
+}
+.dmm-cp-alert {
+  position:absolute; left:-1px; top:-1px; width:7px; height:7px; border-radius:50%;
+  background:var(--status-error-text); box-shadow:0 0 0 1.5px var(--bg-full);
   pointer-events:none;
 }
 

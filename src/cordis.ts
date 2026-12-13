@@ -1,9 +1,10 @@
 // DSH profile 的 cordis.patch.yml 读写器。
-// DSH 的 MCP 服务器不是独立 mcp.json，而是 patch 层里的
-// `@deepseek-ai/dsh-mcp-client` 插件条目：
+// DSH 的 MCP 服务器不是独立 mcp.json，而是 patch 层里的插件条目：
+// 0.2 / 静态写法是 `@deepseek-ai/dsh-mcp-client`，0.3 起可写成
+// `@deepseek-ai/dsh-mcp-manager/server` 受管行（管理器负责状态、探测与重连）：
 //
 //   - id: mcp-dify-canvas
-//     name: '@deepseek-ai/dsh-mcp-client'
+//     name: '@deepseek-ai/dsh-mcp-manager/server'
 //     config:
 //       serverName: dify-canvas
 //       transport: stdio
@@ -16,6 +17,12 @@
 import type { McpServerSpec } from "./types.js";
 
 const DSH_MCP_PLUGIN = "@deepseek-ai/dsh-mcp-client";
+const DSH_MANAGED_PLUGIN = "@deepseek-ai/dsh-mcp-manager/server";
+
+/** 受管服务器行会拒绝这些 mcp-client 专有字段，迁移时丢弃。 */
+const MANAGED_EXTRA_KEYS = new Set([
+  "cwd", "oauth", "toolCallTimeoutMs", "startupTimeoutMs", "closeTimeoutMs", "reconnect", "toolLoading",
+]);
 
 /** 一个 cordis patch 条目（配置 MCP 的那一条）在文件中的位置与解析结果。 */
 export interface CordisEntry {
@@ -28,6 +35,10 @@ export interface CordisEntry {
   /** 条目键的缩进（通常是 dashIndent + 2） */
   keyIndent: number;
   id?: string;
+  /** 条目的插件名（`name:`） */
+  pluginName?: string;
+  /** 是否为 DSH 0.3 的受管服务器行 */
+  managed: boolean;
   disabled?: boolean;
   /** config: 行号与缩进 */
   configStart: number;
@@ -367,8 +378,9 @@ export function scanCordisEntries(text: string): CordisEntry[] {
     const serverName = config.serverName;
     if (typeof serverName !== "string" || !serverName.trim()) continue;
 
-    // 条目级键：id / disabled
+    // 条目级键：id / name / disabled
     let id: string | undefined;
+    let pluginName: string | undefined;
     let disabled = false;
     for (let j = start; j < end; j++) {
       let line = lines[j];
@@ -382,6 +394,7 @@ export function scanCordisEntries(text: string): CordisEntry[] {
       if (!kv) continue;
       const key = unquote(kv[0]);
       if (key === "id") id = String(parseScalar(kv[1]) ?? "");
+      else if (key === "name") pluginName = String(parseScalar(kv[1]) ?? "");
       else if (key === "disabled") disabled = parseScalar(kv[1]) === true;
     }
 
@@ -407,6 +420,8 @@ export function scanCordisEntries(text: string): CordisEntry[] {
       dashIndent,
       keyIndent: configIndent,
       id,
+      pluginName,
+      managed: pluginName === DSH_MANAGED_PLUGIN,
       disabled,
       configStart: i,
       configEnd,
@@ -477,7 +492,7 @@ function serializeConfig(name: string, spec: McpServerSpec, indent: number): str
     for (const [key, value] of Object.entries(spec.headers)) out.push(`${child}  ${safeKey(key)}: ${yamlString(value)}`);
   }
   for (const [key, value] of Object.entries(spec.extra ?? {})) {
-    if (value === undefined) continue;
+    if (value === undefined || key === "transport" || key === "enabled") continue;
     out.push(`${child}${safeKey(key)}: ${yamlInline(value)}`);
   }
   return out;
@@ -532,20 +547,37 @@ function removeEntry(lines: string[], entry: CordisEntry): string[] {
   return pruneEmptyInsert(out);
 }
 
-function insertEntry(text: string, name: string, spec: McpServerSpec): string {
+/** 去掉受管行不接受的 mcp-client 专有字段，避免迁移后整行启动失败。 */
+function sanitizeManagedSpec(spec: McpServerSpec): McpServerSpec {
+  const out: McpServerSpec = {};
+  if (spec.command !== undefined) out.command = spec.command;
+  if (spec.args !== undefined) out.args = spec.args;
+  if (spec.env !== undefined) out.env = spec.env;
+  if (spec.url !== undefined) out.url = spec.url;
+  if (spec.headers !== undefined) out.headers = spec.headers;
+  if (spec.disabled) out.disabled = true;
+  const extra: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(spec.extra ?? {})) {
+    if (MANAGED_EXTRA_KEYS.has(key)) extra[key] = value;
+  }
+  if (Object.keys(extra).length) out.extra = extra;
+  return out;
+}
+
+function insertEntry(text: string, name: string, spec: McpServerSpec, managed: boolean): string {
   const existing = new Set<string>();
   for (const line of text.split(/\r?\n/)) {
     const m = line.match(/^[\t ]*-\s+id\s*:\s*(.+)$/);
     if (m) existing.add(String(parseScalar(m[1]) ?? ""));
   }
-  const base = `mcp-${name.replace(/[^A-Za-z0-9_-]/g, "-")}`;
+  const base = `${managed ? "mcp-server-" : "mcp-"}${name.replace(/[^A-Za-z0-9_-]/g, "-")}`;
   let id = base;
   for (let n = 2; existing.has(id); n++) id = `${base}-${n}`;
   const block = [
     "- insert:",
     `    - id: ${id}`,
-    `      name: '${DSH_MCP_PLUGIN}'`,
-    ...serializeConfig(name, spec, 6),
+    `      name: '${managed ? DSH_MANAGED_PLUGIN : DSH_MCP_PLUGIN}'`,
+    ...serializeConfig(name, managed ? sanitizeManagedSpec(spec) : spec, 6),
   ];
   const trimmed = text.replace(/\s*$/, "");
   return `${trimmed ? trimmed + "\n\n" : ""}${block.join("\n")}\n`;
@@ -554,15 +586,21 @@ function insertEntry(text: string, name: string, spec: McpServerSpec): string {
 /**
  * 写入/更新/删除一台 DSH MCP 服务器（key = serverName）。
  * spec 为 null 时删除整个条目；spec.disabled 为 true 时写条目级 `disabled: true`。
+ * options.managed 只影响新建条目：已有条目保持自己的插件形态。
  */
-export function writeCordisServer(text: string, name: string, spec: McpServerSpec | null): string {
+export function writeCordisServer(
+  text: string,
+  name: string,
+  spec: McpServerSpec | null,
+  options?: { managed?: boolean },
+): string {
   let lines = text.split(/\r?\n/);
   let entries = scanCordisEntries(lines.join("\n"));
   const target = entries.find((entry) => entry.serverName === name);
 
   if (!target) {
     if (!spec) return text;
-    return insertEntry(text, name, spec);
+    return insertEntry(text, name, spec, options?.managed === true);
   }
   if (!spec) return removeEntry(lines, target).join("\n");
 
@@ -579,7 +617,63 @@ export function writeCordisServer(text: string, name: string, spec: McpServerSpe
   entries = scanCordisEntries(lines.join("\n"));
   const current = entries.find((entry) => entry.serverName === name);
   if (!current) return lines.join("\n");
-  const block = serializeConfig(name, spec, current.configIndent);
+  const block = serializeConfig(name, current.managed ? sanitizeManagedSpec(spec) : spec, current.configIndent);
   lines.splice(current.configStart, current.configEnd - current.configStart, ...block);
   return lines.join("\n");
+}
+
+/** 找条目级键（id/name/disabled）所在行。 */
+function findKeyLine(lines: string[], entry: CordisEntry, key: string): number {
+  for (let j = entry.start; j < entry.end; j++) {
+    let line = lines[j];
+    let ind = indentOf(line);
+    if (j === entry.start) {
+      line = line.replace(/^[\t ]*-\s+/, "");
+      ind = entry.keyIndent;
+    }
+    if (ind !== entry.keyIndent) continue;
+    const kv = splitKeyValue(line.trim());
+    if (kv && unquote(kv[0]) === key) return j;
+  }
+  return -1;
+}
+
+/**
+ * 把一条静态 mcp-client 服务器行原地改成 DSH 0.3 的受管服务器行。
+ * 插件名、id 和 config 一起替换；旧的 mcp-client 专有字段会被丢弃。
+ * 返回 changed=false 表示条目不存在或已经是受管行。
+ */
+export function migrateCordisServer(text: string, name: string): { text: string; changed: boolean } {
+  let lines = text.split(/\r?\n/);
+  let entries = scanCordisEntries(lines.join("\n"));
+  const target = entries.find((entry) => entry.serverName === name);
+  if (!target || target.managed) return { text, changed: false };
+
+  const nameLine = findKeyLine(lines, target, "name");
+  if (nameLine < 0) return { text, changed: false };
+  lines[nameLine] = `${" ".repeat(target.keyIndent)}name: '${DSH_MANAGED_PLUGIN}'`;
+
+  const idLine = findKeyLine(lines, target, "id");
+  if (idLine >= 0) {
+    const existing = new Set<string>();
+    for (const line of lines) {
+      const m = line.match(/^[\t ]*-\s+id\s*:\s*(.+)$/);
+      if (m) existing.add(String(parseScalar(m[1]) ?? ""));
+    }
+    const base = `mcp-server-${name.replace(/[^A-Za-z0-9_-]/g, "-")}`;
+    let id = base;
+    for (let n = 2; existing.has(id); n++) id = `${base}-${n}`;
+    // 条目首行是 `- id:`，替换时保留 `- `，否则整条会从 patch 列表里掉出去
+    const prefix = /^[\t ]*-\s+/.test(lines[idLine])
+      ? `${" ".repeat(target.dashIndent)}- `
+      : `${" ".repeat(target.keyIndent)}`;
+    lines[idLine] = `${prefix}id: ${id}`;
+  }
+
+  entries = scanCordisEntries(lines.join("\n"));
+  const current = entries.find((entry) => entry.serverName === name);
+  if (!current) return { text: lines.join("\n"), changed: true };
+  const block = serializeConfig(name, sanitizeManagedSpec(current.spec), current.configIndent);
+  lines.splice(current.configStart, current.configEnd - current.configStart, ...block);
+  return { text: lines.join("\n"), changed: true };
 }

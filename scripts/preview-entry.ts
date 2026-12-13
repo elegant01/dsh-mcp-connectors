@@ -2,7 +2,7 @@
 // 仅开发用，不参与发布构建。
 import * as React from "react";
 import { createRoot } from "react-dom/client";
-import { McpManagerApp, ZH } from "../src/client.js";
+import { ConnectorHealthSection, McpManagerApp, ZH } from "../src/client.js";
 
 const snapshot = {
   order: {},
@@ -14,10 +14,10 @@ const snapshot = {
   sources: [
     {
       key: "claude", label: "Claude Code", path: "C:\\Users\\me\\.claude.json", exists: true,
-      writable: true, format: "json-mcpServers",
+      writable: true, format: "json-mcpServers", managedRows: true,
       servers: [
-        { name: "filesystem", transport: "stdio", summary: "npx -y @modelcontextprotocol/server-filesystem /data", spec: {}, enabled: true },
-        { name: "github", transport: "http", summary: "https://api.githubcopilot.com/mcp/", spec: {}, enabled: true },
+        { name: "filesystem", transport: "stdio", summary: "npx -y @modelcontextprotocol/server-filesystem /data", spec: {}, enabled: true, managed: true },
+        { name: "github", transport: "http", summary: "https://api.githubcopilot.com/mcp/", spec: {}, enabled: true, managed: true },
         { name: "puppeteer", transport: "stdio", summary: "npx -y @modelcontextprotocol/server-puppeteer", spec: {}, enabled: false },
       ],
     },
@@ -71,6 +71,31 @@ try {
 try { localStorage.setItem("dmm-collapsed", JSON.stringify({ claude: false, codex: false, workbuddy: false })); } catch { /* ignore */ }
 
 const t = (key: string) => (ZH as Record<string,string>)[key] ?? key;
+
+// 假 remote：验证受管状态、测试/重连按钮与运行时服务器区
+const managed = [
+  { name: "filesystem", configured: true, status: { state: "connected", toolCount: 12, connectedAt: Date.now() } },
+  { name: "github", configured: true, status: { state: "reconnecting", attempt: 2, maxAttempts: 5, nextRetryAtMs: Date.now() + 5000, lastError: "connect ECONNREFUSED 127.0.0.1:443" } },
+  { name: "runtime-only", configured: true, status: { state: "connected", toolCount: 3, connectedAt: Date.now() } },
+  { name: "broken-server", configured: true, status: { state: "failed", reason: "gave-up", lastError: "spawn ENOENT" } },
+  { name: "oauth-server", configured: true, status: { state: "waiting-authorization", reason: "missing", lastError: "no grant" } },
+];
+const ctx = {
+  remote: {
+    mcpManager: {
+      watch: async function* () { yield managed; await new Promise(() => {}); },
+      probe: async () => ({ ok: true, toolNames: ["a", "b"], durationMs: 42, closeConfirmed: true }),
+      restart: async () => undefined,
+    },
+  },
+  get: () => undefined,
+  inject: (_names: string[], fn: (scope: unknown) => void) => { fn(ctx); },
+};
+
 createRoot(document.getElementById("root")!).render(
-  React.createElement(McpManagerApp, { t }),
+  React.createElement(React.Fragment, null,
+    React.createElement(McpManagerApp, { t, ctx }),
+    React.createElement("div", { style: { maxWidth: 980, margin: "24px auto", background: "#fff", padding: 16, borderRadius: 12 } },
+      React.createElement(ConnectorHealthSection, { t, ctx, onOpen: () => {} })),
+  ),
 );
