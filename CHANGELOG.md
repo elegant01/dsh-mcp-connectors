@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/), versions use [SemVer](https://semver.org/).
 
+## [1.1.0] - 2026-12-13
+
+### Added
+
+- Support for DSH 0.3 managed MCP server rows (`@deepseek-ai/dsh-mcp-manager/server`): both static `dsh-mcp-client` rows and managed rows are read, and new servers in a 0.3 profile — including servers synced from other agents — are written as managed rows.
+- Live status on server cards: connected (tool count), connecting, reconnecting, stopped, authorization needed, and credentials needed. Managed servers gain **Test connection** (tool names and duration) and **Reconnect** actions. Servers registered by the manager or other plugins, but absent from the config files, appear under **Runtime connectors**.
+- Static `dsh-mcp-client` rows can be migrated to managed rows in one step, with a backup first and unsupported legacy fields dropped.
+- Every server gains **Sync to other agents**: pick any writable source and copy the definition. DSH targets are written as managed rows and validate the `serverName` naming rule.
+- New `/mcp` slash command: search and toggle DSH connectors from the composer.
+- New **MCP connectors** tab on the Plugins page. When the experimental native Connectors tab is enabled, a **Cross-agent connectors** button appears there too.
+- New **MCP connector problems** section in the Session panel: lists only failed, reconnecting, authorization-needed, or credentials-needed servers, with a reconnect action; hidden when everything is healthy.
+
+### Changed
+
+- DSH 0.3 profiles now recognize `@deepseek-ai/dsh-mcp-manager/server` entries and mark them as **Managed**.
+- Syncing or importing into a DSH target rejects server names outside `[A-Za-z0-9_-]{1,32}`, so an unrunnable row is never written.
+
 ## [1.0.4] - 2026-12-13
 
 ### Changed
