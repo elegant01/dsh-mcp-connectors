@@ -2,6 +2,12 @@
 
 本项目的重要变更都记录在此。格式遵循 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [1.2.0] - 2026-12-14
+
+### 新增
+
+- DSH Profile 筛选：本机同时保留 desktop / web 等多个 profile 时，面板顶部新增「DSH Profile」下拉（默认「全部 Profile」，可只看单个 profile），列表、统计与输入框快捷连接器列表同步过滤，避免同名 MCP 重复展示。筛选只是展示层，不改任何 profile 配置，其他 Agent 不受影响。
+
 ## [1.1.0] - 2026-12-13
 
 ### 新增

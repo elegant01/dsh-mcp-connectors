@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/), versions use [SemVer](https://semver.org/).
 
+## [1.2.0] - 2026-12-14
+
+### Added
+
+- DSH profile filter: when several profiles (desktop / web / …) exist, a new **DSH profile** dropdown at the top of the panel shows all profiles by default and can narrow the view to a single profile. The server list, counts and the composer's quick picker follow the filter, so same-named MCP entries are no longer shown twice. Filtering is display-only: no profile config is modified and other agents are unaffected.
+
 ## [1.1.0] - 2026-12-13
 
 ### Added
