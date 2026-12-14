@@ -17,6 +17,7 @@ import {
   removeCustomSource,
   openFolder,
   setOrder,
+  setProfileFilter,
   installCatalogServers,
   uninstallCatalogServers,
   migrateDshServers,
@@ -392,6 +393,14 @@ export function apply(ctx: HostContext) {
       path: `${API_PREFIX}/reorder`,
       methods: ["POST"],
       fetch: (req: Request) => handlePost(req, (b) => setOrder(String(b.group || ""), Array.isArray(b.items) ? (b.items as string[]) : [])),
+    },
+    {
+      // DSH Profile 筛选（纯展示层，不写 profile 配置）
+      path: `${API_PREFIX}/profile-filter`,
+      methods: ["POST"],
+      fetch: (req: Request) => handlePost(req, (b) => setProfileFilter(
+        Array.isArray(b.profiles) ? (b.profiles as unknown[]).map((item) => String(item)) : null,
+      )),
     },
     {
       path: `${API_PREFIX}/custom-source-add`,

@@ -105,6 +105,16 @@ function activeProfileName(): string | undefined {
   return undefined;
 }
 
+/** 本机 ~/.dsh/profiles 下的全部 profile 名（筛选校验用，不看是否声明了 MCP）。 */
+async function listProfileNames(): Promise<string[]> {
+  try {
+    const entries = await readdir(join(homedir(), ".dsh", "profiles"), { withFileTypes: true });
+    return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  } catch {
+    return [];
+  }
+}
+
 async function cordisProfileSources(): Promise<Array<{ def: SourceDef; path: string; overridden: boolean }>> {
   const profilesDir = join(homedir(), ".dsh", "profiles");
   let entries;
@@ -384,12 +394,40 @@ export async function snapshot(): Promise<Snapshot> {
   }
   const backups = await listBackups();
   const state = await loadState();
+  const profileFilter = Array.isArray(state.profileFilter) && state.profileFilter.length
+    ? state.profileFilter
+    : null;
   return {
     sources: views.filter((v) => v.exists || v.servers.length > 0 || v.overridden || v.error),
     backups,
     warnings,
     order: state.order ?? {},
+    profileFilter,
   };
+}
+
+/** 设置 DSH Profile 筛选（纯展示层，不写任何 profile 配置）。传 null/空数组 = 全部。 */
+export async function setProfileFilter(profiles: string[] | null) {
+  let next: string[] | null = null;
+  if (Array.isArray(profiles) && profiles.length) {
+    const names = [...new Set(profiles.map((item) => String(item).trim()).filter(Boolean))];
+    if (names.length > 32) {
+      return { ok: false as const, code: "error.proto.invalidParams", error: "profile 数量过多" };
+    }
+    const known = new Set(await listProfileNames());
+    const unknown = names.filter((name) => !known.has(name));
+    if (unknown.length) {
+      return { ok: false as const, code: "error.profile.unknown", error: `未知 DSH profile: ${unknown.join(", ")}` };
+    }
+    if (names.some((name) => name.length > 128)) {
+      return { ok: false as const, code: "error.proto.invalidParams", error: "profile 名称过长" };
+    }
+    next = names;
+  }
+  await updateState((state) => {
+    state.profileFilter = next;
+  });
+  return { ok: true as const, profiles: next };
 }
 
 /** 保存面板内手动排序（纯展示层，不写任何配置文件）。 */

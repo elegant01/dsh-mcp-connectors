@@ -26,7 +26,7 @@ function backupIndexPath(): string {
   return join(backupsDir(), "index.json");
 }
 
-const EMPTY_STATE: ManagerState = { version: 1, disabled: {}, rootOverrides: {}, customSources: [], order: {} };
+const EMPTY_STATE: ManagerState = { version: 1, disabled: {}, rootOverrides: {}, customSources: [], order: {}, profileFilter: null };
 
 let cached: { state: ManagerState; mtimeMs: number } | null = null;
 
@@ -52,6 +52,9 @@ export async function loadState(force = false): Promise<ManagerState> {
       rootOverrides: parsed.rootOverrides && typeof parsed.rootOverrides === "object" ? parsed.rootOverrides : {},
       customSources: Array.isArray(parsed.customSources) ? parsed.customSources : [],
       order: parsed.order && typeof parsed.order === "object" ? parsed.order : {},
+      profileFilter: Array.isArray(parsed.profileFilter)
+        ? parsed.profileFilter.filter((item): item is string => typeof item === "string" && item.length > 0)
+        : null,
     };
   } catch {
     /* 状态缺失或损坏时按空状态运行，不覆盖原文件 */
@@ -80,6 +83,7 @@ export async function updateState(mutate: (state: ManagerState) => void): Promis
     rootOverrides: { ...state.rootOverrides },
     customSources: [...state.customSources],
     order: { ...state.order },
+    profileFilter: state.profileFilter ? [...state.profileFilter] : null,
   };
   mutate(next);
   await saveState(next);

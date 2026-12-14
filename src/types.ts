@@ -88,6 +88,8 @@ export interface Snapshot {
   warnings: Diagnostic[];
   /** 面板内手动排序（groupKey -> ["sourceKey/name"]） */
   order: Record<string, string[]>;
+  /** DSH Profile 筛选：null = 全部；否则只展示这些 profile 的来源（不改配置文件） */
+  profileFilter: string[] | null;
 }
 
 export interface Diagnostic {
@@ -121,6 +123,8 @@ export interface ManagerState {
   customSources: Array<{ key: string; label: string; path: string }>;
   /** 面板内手动排序：groupKey -> ["sourceKey/name", ...]（纯展示层，不改配置文件） */
   order: Record<string, string[]>;
+  /** DSH Profile 筛选：null / 空 = 全部；否则只展示这些 profile（纯展示层，不改配置文件） */
+  profileFilter?: string[] | null;
 }
 
 export interface ServerInput {

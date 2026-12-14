@@ -35,6 +35,7 @@ interface BackupEntry { id: string; sourceKey: string; sourceLabel: string; file
 interface Snapshot {
   sources: SourceView[]; backups: BackupEntry[]; warnings: { code: string; error: string }[];
   order?: Record<string, string[]>;
+  profileFilter?: string[] | null;
 }
 
 interface SlotsService {
@@ -93,6 +94,9 @@ export const ZH: Dict = {
   statusAll: "全部状态",
   statusOn: "运行中",
   statusOff: "已停用",
+  filterProfile: "DSH Profile",
+  profileAll: "全部 Profile",
+  profileActive: "运行中",
   collapse: "收起",
   expand: "展开",
   collapseAll: "全部收起",
@@ -319,6 +323,9 @@ const EN: Dict = {
   statusAll: "All status",
   statusOn: "Active",
   statusOff: "Disabled",
+  filterProfile: "DSH profile",
+  profileAll: "All profiles",
+  profileActive: "running",
   collapse: "Collapse",
   expand: "Expand",
   collapseAll: "Collapse all",
@@ -892,6 +899,19 @@ export function McpManagerApp(props: { t: (k: string) => string; ctx?: ClientCon
     }
   }, [refresh, t, toast]);
 
+  /** 切换 DSH Profile 筛选：只改管理器展示状态，不动任何 profile 配置文件。 */
+  const applyProfileFilter = useCallback(async (name: string) => {
+    try {
+      await callApi("/profile-filter", {
+        method: "POST", headers: MUTATION_HEADERS,
+        body: JSON.stringify({ profiles: name === "all" ? null : [name] }),
+      });
+      await refresh();
+    } catch (err) {
+      toast(`${t("toastFailed")}: ${err instanceof Error ? err.message : String(err)}`, true);
+    }
+  }, [refresh, t, toast]);
+
   // ---------- DSH 0.3 受管服务器实时状态 ----------
   const { servers: managedServers } = useManagedStatus(ctx);
   const managedByName = useMemo(() => {
@@ -939,11 +959,32 @@ export function McpManagerApp(props: { t: (k: string) => string; ctx?: ClientCon
   const backups = snapshot?.backups ?? [];
   const warnings = snapshot?.warnings ?? [];
 
-  /** 只展示有服务器的来源（解析失败的也留着，方便看到错误）。 */
-  const visibleSources = useMemo(
-    () => sources.filter((s) => s.servers.length > 0 || Boolean(s.error)),
-    [sources],
-  );
+  /** DSH 各 profile 来源（key = dsh-profile-<name>）；面板合并成一个 DSH 分组，靠筛选区分。 */
+  const dshProfiles = useMemo(() => sources
+    .filter((s) => s.group === "dsh" && s.key.startsWith("dsh-profile-"))
+    .map((s) => ({ name: s.key.slice("dsh-profile-".length), active: s.active === true }))
+    .sort((a, b) => a.name.localeCompare(b.name)), [sources]);
+
+  /** 持久化的 Profile 筛选；已消失的 profile 直接忽略，全部无效时按「全部」处理。 */
+  const profileFilter = useMemo(() => {
+    const raw = snapshot?.profileFilter ?? null;
+    if (!Array.isArray(raw) || !raw.length) return null;
+    const known = new Set(dshProfiles.map((p) => p.name));
+    const valid = raw.filter((name) => known.has(name));
+    return valid.length ? valid : null;
+  }, [snapshot, dshProfiles]);
+
+  /** 只展示有服务器的来源（解析失败的也留着，方便看到错误）；DSH profile 按筛选隐藏。 */
+  const visibleSources = useMemo(() => {
+    const allowed = profileFilter ? new Set(profileFilter) : null;
+    return sources.filter((s) => {
+      if (!s.servers.length && !s.error) return false;
+      if (allowed && s.group === "dsh" && s.key.startsWith("dsh-profile-")) {
+        return allowed.has(s.key.slice("dsh-profile-".length));
+      }
+      return true;
+    });
+  }, [sources, profileFilter]);
 
   /** DSH 组恒排第一（内置 mcp.json 为空时会被过滤，只剩 profile 来源，位置掉到最后）；其余按出现顺序（稳定排序）。 */
   const sortGroups = <T extends { key: string }>(list: T[]): T[] =>
@@ -1019,12 +1060,13 @@ export function McpManagerApp(props: { t: (k: string) => string; ctx?: ClientCon
 
   const knownServerNames = useMemo(() => {
     const names = new Set<string>();
-    for (const source of visibleSources) {
+    // 用未筛选的 sources：profile 被隐藏时，其服务器不应掉进「运行时仅此」卡片
+    for (const source of sources) {
       if (source.active === false) continue;
       for (const server of source.servers) names.add(server.name);
     }
     return names;
-  }, [visibleSources]);
+  }, [sources]);
   const runtimeOnly = useMemo(
     () => managedServers.filter((view) => !knownServerNames.has(view.name)),
     [managedServers, knownServerNames],
@@ -1223,6 +1265,16 @@ export function McpManagerApp(props: { t: (k: string) => string; ctx?: ClientCon
           h("option", { value: "all" }, t("statusAll")),
           h("option", { value: "on" }, t("statusOn")),
           h("option", { value: "off" }, t("statusOff"))),
+        dshProfiles.length > 1
+          ? h("select", {
+              className: "dmm-select dmm-filter-select", title: t("filterProfile"),
+              value: profileFilter?.length ? profileFilter[0] : "all",
+              onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void applyProfileFilter(e.target.value),
+            },
+              h("option", { value: "all" }, t("profileAll")),
+              dshProfiles.map((profile) => h("option", { key: profile.name, value: profile.name },
+                `${profile.name}${profile.active ? ` · ${t("profileActive")}` : ""}`)))
+          : null,
         h("select", {
           className: "dmm-select dmm-filter-select", value: nav,
           onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setNav(e.target.value),
@@ -2689,9 +2741,14 @@ function ComposerConnectorPicker(props: { t: (k: string) => string; ctx?: Client
   const load = useCallback(async () => {
     try {
       const data = await callApi<Snapshot>("/state");
+      const allowed = Array.isArray(data.profileFilter) && data.profileFilter.length
+        ? new Set(data.profileFilter)
+        : null;
       const list: PickerRow[] = [];
       for (const source of data.sources ?? []) {
         if ((source.group ?? source.key) !== "dsh" || source.error) continue;
+        // 面板里按 Profile 筛选后，快捷列表也只显示所选 profile，避免同名条目重复
+        if (allowed && source.key.startsWith("dsh-profile-") && !allowed.has(source.key.slice("dsh-profile-".length))) continue;
         for (const server of source.servers) list.push({ sourceKey: source.key, writable: source.writable, active: source.active, server });
       }
       setRows(list);

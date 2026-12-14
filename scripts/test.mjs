@@ -124,6 +124,27 @@ await writeFile(join(DSH_PROFILE, "package.json"), JSON.stringify({
   dependencies: { "@deepseek-ai/dsh-mcp-client": "0.3.0-rc.1" },
 }, null, 2));
 
+// 第二个 profile：同名条目与 desktop 并存（面板默认合并展示，可按 Profile 筛选）
+const DSH_WEB_PROFILE = join(HOME, ".dsh", "profiles", "web");
+await mkdir(DSH_WEB_PROFILE, { recursive: true });
+await writeFile(join(DSH_WEB_PROFILE, "cordis.patch.yml"), [
+  "- insert:",
+  "    - id: mcp-win",
+  "      name: '@deepseek-ai/dsh-mcp-client'",
+  "      config:",
+  "        serverName: windows",
+  "        transport: stdio",
+  "        command: 'C:\\tools\\w.exe'",
+  "",
+  "    - id: mcp-web-only",
+  "      name: '@deepseek-ai/dsh-mcp-client'",
+  "      config:",
+  "        serverName: web-only",
+  "        transport: http",
+  "        url: 'https://web.example.com/mcp'",
+  "",
+].join("\n"));
+
 // WorkBuddy：官方连接器市场缓存（mcp.json + token-schema.json + cli.json）
 const WB_ROOT = join(HOME, ".workbuddy", "connectors-marketplace");
 await mkdir(join(WB_ROOT, ".codebuddy-connector"), { recursive: true });
@@ -896,6 +917,31 @@ await test("snapshot 读取各来源", async () => {
   assert.equal(byKey.codex.servers.length, 2);
   assert.equal(byKey.cursor.servers.length, 1);
   assert.equal(snap.warnings.length, 0, "不应有解析警告");
+});
+
+await test("DSH Profile 筛选：默认全部、可持久化、校验未知 profile、不改配置", async () => {
+  const before = await readFile(DSH_PATCH, "utf8");
+  let snap = await core.snapshot();
+  assert.equal(snap.profileFilter, null, "默认全部 profile");
+  assert.ok(snap.sources.some((s) => s.key === "dsh-profile-desktop"));
+  assert.ok(snap.sources.some((s) => s.key === "dsh-profile-web"));
+  const desktop = snap.sources.find((s) => s.key === "dsh-profile-desktop");
+  const web = snap.sources.find((s) => s.key === "dsh-profile-web");
+  assert.ok(desktop.servers.some((s) => s.name === "windows"));
+  assert.ok(web.servers.some((s) => s.name === "windows"), "两份 profile 同名条目默认都在");
+
+  assert.equal((await core.setProfileFilter(["desktop"])).ok, true);
+  snap = await core.snapshot();
+  assert.deepEqual(snap.profileFilter, ["desktop"]);
+  assert.ok(snap.sources.some((s) => s.key === "dsh-profile-web"), "筛选是展示层，快照仍保留全部来源");
+
+  const unknown = await core.setProfileFilter(["nope"]);
+  assert.equal(unknown.ok, false);
+  assert.deepEqual((await core.snapshot()).profileFilter, ["desktop"], "非法值不落盘");
+
+  await core.setProfileFilter(null);
+  assert.equal((await core.snapshot()).profileFilter, null);
+  assert.equal(await readFile(DSH_PATCH, "utf8"), before, "筛选不改 profile 配置文件");
 });
 
 await test("空占位配置文件不报错", async () => {
