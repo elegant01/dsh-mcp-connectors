@@ -567,6 +567,13 @@ async function callApi<T = unknown>(path: string, options?: RequestInit): Promis
   try {
     payload = await res.json();
   } catch {
+    if (res.status === 404) {
+      throw new Error(
+        typeof navigator !== "undefined" && (navigator.language || "zh").toLowerCase().startsWith("zh")
+          ? "插件 API 路由未注册，请从托盘完全退出 DSH 后重启"
+          : "Plugin API routes are not registered. Fully quit DSH from the tray and restart it.",
+      );
+    }
     throw new Error(`non-JSON response (HTTP ${res.status})`);
   }
   if (!payload || payload.ok !== true) throw new Error(payload?.error || `HTTP ${res.status}`);

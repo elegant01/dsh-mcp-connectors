@@ -2,6 +2,12 @@
 
 本项目的重要变更都记录在此。格式遵循 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [1.2.1] - 2026-12-16
+
+### 修复
+
+- 插件的 HTTP API 路由未在当前 DSH 会话中注册时（例如热部署后没有从托盘完全退出重启），面板原本只显示难以理解的 `non-JSON response (HTTP 404)`。现在收到 404 会直接提示从托盘完全退出 DSH 后重启。
+
 ## [1.2.0] - 2026-12-14
 
 ### 新增

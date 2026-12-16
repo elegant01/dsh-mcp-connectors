@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/), versions use [SemVer](https://semver.org/).
 
+## [1.2.1] - 2026-12-16
+
+### Fixed
+
+- When the plugin's HTTP API routes are not registered in the running DSH session (for example after a hot deploy without a full tray quit and restart), the panel used to show the cryptic `non-JSON response (HTTP 404)`. A 404 response now shows an actionable message telling you to fully quit DSH from the tray and restart it.
+
 ## [1.2.0] - 2026-12-14
 
 ### Added
