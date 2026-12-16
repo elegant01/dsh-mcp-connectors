@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/), versions use [SemVer](https://semver.org/).
 
+## [1.2.2] - 2026-12-16
+
+### Changed
+
+- The **Cross-agent connectors** button on DSH's native Connectors page now uses the host's UI primitives `Button` (`outline` / `sm`), matching the adjacent native buttons. It previously rendered as plain text because its inline styles relied on CSS variables not defined in that page's scope.
+
 ## [1.2.1] - 2026-12-16
 
 ### Fixed

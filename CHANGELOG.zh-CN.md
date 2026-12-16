@@ -2,6 +2,12 @@
 
 本项目的重要变更都记录在此。格式遵循 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [1.2.2] - 2026-12-16
+
+### 变更
+
+- DSH 原生「连接器」页里的「跨 Agent 连接器」按钮改用宿主的 UI primitives `Button`（`outline` / `sm`），样式与旁边的原生按钮一致。此前它用内联样式渲染，依赖的 CSS 变量在该页作用域未定义，因此显示为纯文本。
+
 ## [1.2.1] - 2026-12-16
 
 ### 修复

@@ -4,6 +4,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
+import { Button } from "@deepseek-ai/dsh-client-ui-primitives/client";
 import { BOARD_CSS, PICKER_CSS } from "./board-css.js";
 import { AGENT_ICONS } from "./agent-icons.js";
 import {
@@ -3219,15 +3220,7 @@ export function apply(ctx: ClientContext) {
         try {
           return ctx.slots!.register(
             { name: "connectors.actions", id: "mcp-connectors", order: 50, label: () => t("nativeAction"), locale: NS },
-            () => h("button", {
-              type: "button",
-              onClick: openSettings,
-              style: {
-                padding: "4px 10px", border: "1px solid var(--border-button-default)",
-                borderRadius: "999px", background: "var(--bg-primary-default)",
-                color: "var(--text-primary)", fontSize: "12px", lineHeight: "18px", cursor: "pointer",
-              },
-            }, t("nativeAction")),
+            () => h(Button, { variant: "outline", size: "sm", onClick: openSettings }, t("nativeAction")),
           );
         } catch (reason) {
           console.warn("mcp-manager: register connectors.actions failed:", reason);

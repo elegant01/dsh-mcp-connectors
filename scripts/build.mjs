@@ -40,7 +40,7 @@ try {
     format: "cjs",
     platform: "browser",
     target: "es2022",
-    external: ["react", "react-dom", "react/jsx-runtime", "react-dom/client", "@deepseek-ai/dsh-client-ui-primitives"],
+    external: ["react", "react-dom", "react/jsx-runtime", "react-dom/client", "@deepseek-ai/dsh-client-ui-primitives", "@deepseek-ai/dsh-client-ui-primitives/client"],
     minify: true,
     define: { "process.env.NODE_ENV": "\"production\"", __DMM_VERSION__: JSON.stringify(version) },
     banner: {
