@@ -153,10 +153,9 @@ export const BOARD_CSS = `
 .dmm-btn:disabled { opacity:.5; cursor:not-allowed; transform:none; }
 .dmm-btn-primary {
   color:#fff;
-  background:linear-gradient(135deg, var(--accent-500), var(--accent-600));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 1px 2px rgba(10,10,10,.12);
+  background:var(--accent-500);
 }
-.dmm-btn-primary:hover { box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 2px 6px rgba(10,10,10,.18); }
+.dmm-btn-primary:hover { background:var(--accent-600); }
 .dmm-btn-secondary {
   background:var(--bg-primary-default);
   border-color:var(--border-button-default);
@@ -170,43 +169,20 @@ export const BOARD_CSS = `
 /* ---------- 页头 ---------- */
 .dmm-page-head { display:flex; align-items:flex-end; gap:12px; padding:4px 2px 0; }
 .dmm-page-head .grow { flex:1; min-width:0; }
-.dmm-page-title { font-size:24px; line-height:32px; font-weight:600; letter-spacing:-0.02em; }
+.dmm-page-title { font-size:18px; line-height:26px; font-weight:600; }
 .dmm-page-sub {
   display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px;
-  color:var(--text-secondary); font-size:14px; line-height:20px; margin-top:4px;
+  color:var(--text-secondary); font-size:13px; line-height:20px; margin-top:2px;
 }
-.dmm-page-meta { display:inline-flex; align-items:center; gap:8px; }
-.dmm-version {
-  display:inline-flex; align-items:center;
-  padding:1px 8px; border-radius:var(--r-pill);
-  background:var(--bg-secondary-default); color:var(--text-secondary);
-  font-size:12px; line-height:16px; font-weight:500; font-variant-numeric:tabular-nums;
-  user-select:text;
-}
-.dmm-gh-link {
-  display:inline-flex; align-items:center; gap:5px;
-  padding:1px 8px; border-radius:var(--r-pill);
-  border:1px solid var(--border-button-default); background:var(--bg-primary-default);
-  color:var(--text-secondary); font-size:12px; line-height:16px; font-weight:500;
-  text-decoration:none; white-space:nowrap;
-  transition:color .12s var(--ease), border-color .12s var(--ease), background .12s var(--ease);
-}
-.dmm-gh-link:hover { color:var(--text-primary); border-color:var(--border-button-hover); background:var(--bg-primary-hover); }
-.dmm-gh-star { fill:none; stroke:currentColor; transition:fill .12s var(--ease), stroke .12s var(--ease); }
-.dmm-gh-link:hover .dmm-gh-star { fill:#eab308; stroke:#eab308; }
+.dmm-gh-link { color:var(--text-secondary); text-decoration:none; }
+.dmm-gh-link:hover { color:var(--text-primary); text-decoration:underline; }
 
-/* ---------- KPI（紧凑横排：左标签右数字） ---------- */
-.dmm-kpi-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
-.dmm-kpi {
-  display:flex; align-items:baseline; justify-content:space-between; gap:10px;
-  padding:12px 16px;
-  background:var(--bg-primary-default);
-  border:1px solid var(--border-button-default);
-  border-radius:var(--r-ctl);
-  box-shadow:var(--card-shadow);
+/* ---------- 统计行（原 KPI 宫格拍平：行内文字统计，不要卡片框与大数字） ---------- */
+.dmm-statline {
+  display:flex; flex-wrap:wrap; gap:4px 14px;
+  font-size:13px; color:var(--text-secondary); font-variant-numeric:tabular-nums;
 }
-.dmm-kpi-label { color:var(--text-secondary); font-size:13px; line-height:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.dmm-kpi-n { font-size:22px; line-height:28px; font-weight:600; letter-spacing:-0.01em; font-variant-numeric:tabular-nums; flex:none; }
+.dmm-statline b { color:var(--text-primary); font-weight:600; }
 
 /* ---------- 折叠箭头 ---------- */
 .dmm-chevron { display:inline-flex; transition:transform .18s var(--ease); }
@@ -560,10 +536,8 @@ export const BOARD_CSS = `
 .dmm-health-error { color:var(--text-error); margin-bottom:6px; word-break:break-word; }
 
 /* ---------- 响应式 ---------- */
-@media (max-width:1080px) { .dmm-kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:640px) {
   .dmm-app { padding:12px 2px; }
-  .dmm-kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
   .dmm-topbar { gap:6px; }
   .dmm-search { min-width:0; flex:1; }
 }

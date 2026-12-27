@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/), versions use [SemVer](https://semver.org/).
 
+## [1.3.0] - 2026-12-27
+
+### Changed
+
+- 看板视觉语言收敛，信息架构不变：
+  - 四张 KPI 统计卡整区移除，指标改为页头下方一行行内文字统计（Agent 来源 / 服务器总数 / 已启用 / 配置备份），去掉卡片框与 22px 大数字。
+  - 主按钮去除渐变、高光与投影，改为实色 accent，hover 仅加深。
+  - 页标题 24px → 18px，版本号与 GitHub 链接并入副行纯文字，移除胶囊样式与 star 图标。
+- 折叠卡片、服务器网格、目录弹层与骨架屏保持不变。
+- 验证：typecheck 通过，55 项测试全过；preview 夹具真实渲染核对改后效果。
+
+## [1.2.3] - 2026-12-24
+
+### Changed
+
+- `engines.dsh` 兼容上限放宽至 `<0.5.0-0`，防止宿主升级 0.4.0 后插件被判不兼容。无功能变化。
+
 ## [1.2.2] - 2026-12-16
 
 ### Changed

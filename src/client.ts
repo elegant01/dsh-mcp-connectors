@@ -628,19 +628,6 @@ const ICONS = {
   pulse: "M1.5 8h3l1.5-4 2.5 8 1.5-4h4",
 };
 
-function GitHubMark(size = 13) {
-  return h("svg", { viewBox: "0 0 16 16", width: size, height: size, fill: "currentColor", "aria-hidden": true },
-    h("path", { d: "M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z" }));
-}
-
-function StarIcon(size = 13) {
-  return h("svg", {
-    viewBox: "0 0 16 16", width: size, height: size, className: "dmm-gh-star",
-    fill: "none", stroke: "currentColor", strokeWidth: 1.4, strokeLinejoin: "round", "aria-hidden": true,
-  },
-    h("path", { d: "M8 1.8l1.9 3.86 4.26.62-3.08 3 .73 4.24L8 11.51l-3.81 2 .73-4.24-3.08-3 4.26-.62z" }));
-}
-
 // ---------- 主题：跟随 DSH 宿主，不做自己的开关 ----------
 function detectHostTheme(): "light" | "dark" {
   try {
@@ -1081,10 +1068,6 @@ export function McpManagerApp(props: { t: (k: string) => string; ctx?: ClientCon
   );
 
   // ---------- 渲染 ----------
-  const kpiCard = (label: string, value: number, key: string) =>
-    h("div", { className: "dmm-kpi", key, title: `${label}: ${value}` },
-      h("span", { className: "dmm-kpi-label" }, label),
-      h("span", { className: "dmm-kpi-n" }, value));
 
   /** 拖拽排序：把 draggedKey 移到 targetKey 的位置，顺序存进管理器 state（不改配置文件）。 */
   const applyReorder = useCallback(async (groupKey: string, rows: Array<{ source: SourceView; server: ServerView }>, draggedKey: string, targetKey: string) => {
@@ -1301,12 +1284,11 @@ export function McpManagerApp(props: { t: (k: string) => string; ctx?: ClientCon
           h("div", { className: "dmm-page-title" }, t("title")),
           h("div", { className: "dmm-page-sub" },
             h("span", null, t("subtitle")),
-            h("span", { className: "dmm-page-meta" },
-              PLUGIN_VERSION ? h("span", { className: "dmm-version", title: t("versionHint") }, `v${PLUGIN_VERSION}`) : null,
-              h("a", {
-                className: "dmm-gh-link", href: REPO_URL, target: "_blank", rel: "noreferrer noopener",
-                title: t("githubStarHint"),
-              }, GitHubMark(), StarIcon(), t("githubStar"))))),
+            PLUGIN_VERSION ? h("span", { title: t("versionHint") }, `· v${PLUGIN_VERSION}`) : null,
+            h("a", {
+              className: "dmm-gh-link", href: REPO_URL, target: "_blank", rel: "noreferrer noopener",
+              title: t("githubStarHint"),
+            }, "· GitHub"))),
         h("button", {
           className: "dmm-btn dmm-btn-secondary dmm-btn-sm",
           onClick: () => {
@@ -1319,11 +1301,14 @@ export function McpManagerApp(props: { t: (k: string) => string; ctx?: ClientCon
           },
         }, icon(ICONS.fold, 12), grouped.every((g) => collapsed[g.key] !== false) ? t("expandAll") : t("collapseAll"))),
       warnings.length ? h("div", { className: "dmm-warn" }, warnings.map((w, i) => h("div", { key: i }, w.error))) : null,
-      h("div", { className: "dmm-kpi-grid" },
-        kpiCard(t("kpiAgents"), totals.agents, "a"),
-        kpiCard(t("kpiServers"), totals.servers, "s"),
-        kpiCard(t("kpiEnabled"), totals.enabled, "e"),
-        kpiCard(t("kpiBackups"), totals.backups, "b")),
+      h("div", { className: "dmm-statline" },
+        ...([
+          [t("kpiAgents"), totals.agents, "a"],
+          [t("kpiServers"), totals.servers, "s"],
+          [t("kpiEnabled"), totals.enabled, "e"],
+          [t("kpiBackups"), totals.backups, "b"],
+        ] as const).map(([label, value, key], index) =>
+          h("span", { key, title: `${label}: ${value}` }, index > 0 ? "· " : "", `${label} `, h("b", null, value)))),
       loadError ? h("div", { className: "dmm-card" }, h("div", { className: "dmm-empty" }, `${t("loadFailed")}: ${loadError}`))
         : !snapshot ? h("div", { className: "dmm-card" }, h("div", { className: "dmm-loading" }, t("loading")))
         : nav === "backups"
